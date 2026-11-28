@@ -4,7 +4,7 @@ A self-hosted catalog for physical books. Scan ISBN barcodes with your phone, or
 genre and shelf, and reach it from anywhere over Tailscale. Built with FastAPI, SQLite, Jinja and
 htmx, and runs in Docker on a Raspberry Pi.
 
-> **Status:** early development (milestone 0: skeleton).
+> **Status:** early development (milestone 1 of 11 done).
 
 ## Quick start (development)
 
@@ -34,7 +34,7 @@ uv run pre-commit install          # run lint and secret scanning on every commi
 ## Roadmap
 
 - [x] M0 Skeleton: app, Docker, CI
-- [ ] M1 Data model and login
+- [x] M1 Data model and login
 - [ ] M2 Locations and genres
 - [ ] M3 Manual entry, browse and search
 - [ ] M4 ISBN lookup (Open Library, Google Books fallback)
@@ -42,4 +42,6 @@ uv run pre-commit install          # run lint and secret scanning on every commi
 - [ ] M6 Cover caching
 - [ ] M7 CSV export and polish
 - [ ] M8 Raspberry Pi deployment and backups
-- [ ] M9 Docs and screenshots
+- [ ] M9 Ebooks (EPUB upload and download)
+- [ ] M10 Reading recommendations
+- [ ] M11 Docs and screenshots

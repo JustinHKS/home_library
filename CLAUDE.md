@@ -45,6 +45,10 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - `locations`: room, bookcase, shelf, with unique (room, bookcase, shelf). It is displayed as `Living room > Bookcase A > Shelf 2`.
 - `genres`: name (unique), keywords (comma-separated, drives suggestions), sort_order.
 - `books`: isbn13 (nullable, indexed, **not unique**, since second copies are allowed), title, authors, publisher, year, cover_path, cover_url_source, genre_id, location_id, notes, added_by, added_at, updated_at.
+- Planned additions, each with its own migration:
+  - M4: `books.subjects` and `books.description`, from the lookup. The recommender matches on these.
+  - M9: `books.format` (`physical` | `ebook`) plus ebook file fields. An ebook has no location; the UI shows "eBook" where the shelf would be.
+  - M10: a `rec_candidates` table holding books that aren't in the library, refreshed from online sources.
 
 ## Key decisions
 - **Scan flow:** the sticky current shelf is kept in the session. A scan or typed ISBN is POSTed to `/scan/lookup`, which returns a confirm-card partial (cover, title, suggested genre, duplicate warning). **One tap saves** and the camera resumes. Nothing is saved without that tap.
@@ -60,6 +64,9 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - **Deploy:** the Pi pulls the image from GHCR and runs `deploy/docker-compose.prod.yml` (bound to 127.0.0.1:8000, `./data` volume). The container runs `alembic upgrade head` on start.
 - **Backups:** `scripts/backup.sh` runs nightly from host cron. It uses `sqlite3 .backup` (never `cp` on a live DB) plus a tar of covers, and keeps 14 copies.
 
+- **Ebooks (M9):** EPUBs are added by **browser upload only** and offered as a **download only** (no in-browser reader). Title, author, ISBN and cover are read from the EPUB's metadata (use defusedxml, check the zip size limit). Files are stored in `data/ebooks/` and never committed. Downloads require login.
+- **Recommendations (M10):** no LLM, and **no per-user reading log** (all users share one library). The "What should I read?" box and "more like this" search the library first by subjects, genre and author. If a match is owned, show where it is (shelf or eBook). Otherwise use `rec_candidates`, labelled "not in your library". The candidates are refreshed every 2–4 weeks by host cron running `python -m app.cli refresh-recommendations`, from **Open Library** (trending, the library's genres/subjects, authors already owned) and **Google Books** (descriptions and categories). Questions are answered from the local table and never call the internet.
+
 ## Conventions
 - Logic goes in `services/`, and routers stay thin. Services take a SQLAlchemy `Session` and plain arguments, which keeps them testable without HTTP.
 - htmx fragments go in `templates/partials/`. Full pages extend `base.html`.
@@ -71,4 +78,4 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - Keep the README current: setup, phone testing, deploy, backup/restore.
 
 ## Milestones
-M0 skeleton → M1 data + auth → M2 locations & genres → M3 manual entry + browse → M4 lookup service → M5 scan page → M6 covers → M7 export & polish → M8 Pi deploy + backups → M9 README/portfolio finish. Each milestone ends runnable, tested and committed.
+M0 skeleton ✅ → M1 data + auth ✅ → M2 locations & genres → M3 manual entry + browse → M4 lookup service (+ subjects/description) → M5 scan page → M6 covers → M7 export & polish → M8 Pi deploy + backups → M9 ebooks → M10 recommendations → M11 README/portfolio finish. Each milestone ends runnable, tested and committed.
