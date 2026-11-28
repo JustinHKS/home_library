@@ -1,6 +1,7 @@
 """Books: validation, create/update/delete, duplicate detection and search."""
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -19,6 +20,13 @@ SORTS = {
     "author": (func.lower(Book.authors), func.lower(Book.title)),
 }
 NONE = "none"  # filter value meaning "books without a genre/location"
+_ID = re.compile(r"[0-9]{1,18}")  # ASCII digits only, small enough for a SQLite INTEGER
+
+
+def parse_id(raw: str | None) -> int | None:
+    """An id from a form/query string, or None. `str.isdigit()` accepts "²" (int() then fails)
+    and unbounded lengths (SQLite then overflows), so match plain ASCII digits instead."""
+    return int(raw) if raw and _ID.fullmatch(raw) else None
 
 
 class BookValidationError(UserError):
@@ -55,11 +63,8 @@ def normalize_authors(raw: str) -> str:
 def _optional_id(raw: str | None, db: Session, model: type[Genre] | type[Location]) -> int | None:
     if not raw:
         return None
-    try:
-        item_id = int(raw)
-    except ValueError:
-        raise UserError("invalid") from None
-    if db.get(model, item_id) is None:
+    item_id = parse_id(raw)
+    if item_id is None or db.get(model, item_id) is None:
         raise UserError("invalid")
     return item_id
 
@@ -79,7 +84,9 @@ def parse_book_form(db: Session, form: Mapping[str, str]) -> BookData:
 
     year = None
     if raw_year := (form.get("year") or "").strip():
-        if not raw_year.isdigit() or not 1 <= int(raw_year) <= date.today().year + 1:
+        if not re.fullmatch(r"[0-9]{1,4}", raw_year) or not (
+            1 <= int(raw_year) <= date.today().year + 1
+        ):
             errors["year"] = "Year must be a number like 1984."
         else:
             year = int(raw_year)
@@ -217,8 +224,8 @@ def filtered_query(filters: Filters) -> Select[Book]:
     for column, value in ((Book.genre_id, filters.genre), (Book.location_id, filters.location)):
         if value == NONE:
             query = query.where(column.is_(None))
-        elif value.isdigit():
-            query = query.where(column == int(value))
+        elif (value_id := parse_id(value)) is not None:
+            query = query.where(column == value_id)
     return query
 
 

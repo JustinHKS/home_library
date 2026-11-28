@@ -165,3 +165,20 @@ def test_save_validation_error(auth_client: TestClient) -> None:
 
 def test_scan_requires_login(client: TestClient) -> None:
     assert client.get("/scan", follow_redirects=False).status_code == 303
+
+
+@respx.mock
+def test_changing_shelf_mid_card_is_not_undone(auth_client: TestClient, db: Session) -> None:
+    first = locations.create_location(db, "Study", "A", "1")
+    second = locations.create_location(db, "Study", "A", "2")
+    token = get_csrf(auth_client, "/scan")
+    auth_client.post("/scan/shelf", data={"location_id": str(first.id)}, headers=_hx(token))
+    respx.get(OPEN_LIBRARY_URL).respond(json=_ol(DUNE))
+    _mock_cover_host()
+    fields = _hidden_fields(
+        auth_client.post("/scan/lookup", data={"isbn": DUNE}, headers=_hx(token)).text
+    )
+    # The user switches shelf while the card is open, then saves the card.
+    auth_client.post("/scan/shelf", data={"location_id": str(second.id)}, headers=_hx(token))
+    auth_client.post("/scan/save", data=fields, headers=_hx(token))
+    assert f'<option value="{second.id}" selected>' in auth_client.get("/scan").text

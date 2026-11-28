@@ -104,6 +104,16 @@ async def _read_upload(raw: FormData) -> bytes | None:
     return await upload.read(covers.MAX_UPLOAD_BYTES + 1)
 
 
+def _reselect_upload(raw: FormData, errors: dict[str, str] | None = None) -> dict[str, str]:
+    """A re-rendered form can't keep a chosen file, so ask for it again instead of dropping
+    the photo without a word."""
+    errors = dict(errors or {})
+    upload = raw.get("cover_file")
+    if isinstance(upload, UploadFile) and upload.filename:
+        errors["cover_file"] = "Choose the cover photo again before saving."
+    return errors
+
+
 def _apply_upload(request: Request, db: Db, book: Book, data: bytes | None) -> None:
     if data is None:
         return
@@ -186,12 +196,14 @@ async def create(
     try:
         data = svc.parse_book_form(db, form)
     except svc.BookValidationError as exc:
-        return _form_page(request, db, form, errors=exc.errors, status_code=400)
+        errors = _reselect_upload(raw, exc.errors)
+        return _form_page(request, db, form, errors=errors, status_code=400)
 
     copies = svc.find_copies(db, data.isbn13)
     if copies and raw.get("confirm_copy") != "1":
         # Warn, but let the user add another copy with one more tap.
-        return _form_page(request, db, form, copies=copies, status_code=409)
+        errors = _reselect_upload(raw)
+        return _form_page(request, db, form, copies=copies, errors=errors, status_code=409)
 
     upload = await _read_upload(raw)
     book = svc.create_book(db, data, user)
@@ -240,7 +252,8 @@ async def update(request: Request, db: Db, book_id: int) -> Response:
     try:
         data = svc.parse_book_form(db, form)
     except svc.BookValidationError as exc:
-        return _form_page(request, db, form, book=book, errors=exc.errors, status_code=400)
+        errors = _reselect_upload(raw, exc.errors)
+        return _form_page(request, db, form, book=book, errors=errors, status_code=400)
     upload = await _read_upload(raw)
     svc.update_book(db, book, data)
     flash(request, "Saved.")

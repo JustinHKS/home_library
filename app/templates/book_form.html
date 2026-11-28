@@ -93,8 +93,9 @@
     {% endif %}
     <div>
       <label>{{ "Replace cover photo" if book and book.cover_path else "Cover photo" }} <small class="muted">optional; take a photo or pick one</small>
-        <input type="file" name="cover_file" accept="image/*">
+        <input type="file" name="cover_file" accept="image/*" {{ invalid(errors, 'cover_file') }}>
       </label>
+      {{ field_error(errors, 'cover_file') }}
       {% if form.cover_url and not (book and book.cover_path) %}<small class="muted">A cover from the lookup will be saved automatically.</small>{% endif %}
       {% if book and book.cover_path %}
       <label class="checkbox"><input type="checkbox" name="remove_cover" value="1"> Remove cover</label>

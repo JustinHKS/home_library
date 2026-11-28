@@ -3,6 +3,7 @@
 import re
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import MIN_PASSWORD_LENGTH, hash_password, normalize_username
@@ -38,10 +39,15 @@ def create_user(
         raise UserError(f"The username '{username}' is taken.")
     user = User(username=username, password_hash=hash_password(password), is_admin=is_admin)
     db.add(user)
-    if commit:
-        db.commit()
-    else:
-        db.flush()  # assigns user.id without ending the caller's transaction
+    try:
+        if commit:
+            db.commit()
+        else:
+            db.flush()  # assigns user.id without ending the caller's transaction
+    except IntegrityError:
+        # Someone else took the name between the check above and this insert.
+        db.rollback()
+        raise UserError(f"The username '{username}' is taken.") from None
     return user
 
 

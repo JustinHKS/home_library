@@ -117,6 +117,12 @@
   // A typed lookup also pauses the camera until the card is dealt with.
   form.addEventListener("submit", () => { paused = true; });
 
+  // If the lookup itself fails (offline, server error) no card arrives to Save or Skip, so
+  // resume here instead of leaving the camera paused for good.
+  form.addEventListener("htmx:afterRequest", (event) => {
+    if (!event.detail.successful) resume();
+  });
+
   // Save battery: release the camera when the tab is hidden, restart when it's back.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && controls) {

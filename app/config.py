@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     def _require_real_secret_in_production(self) -> "Settings":
         if self.https_only and self.secret_key in (DEV_SECRET_KEY, "change-me", ""):
             raise ValueError("SECRET_KEY must be set to a random value when HTTPS_ONLY=true")
+        if self.https_only and not (self.public_base_url or "").startswith("https://"):
+            # Behind the tunnel the app can't see its public address, so invite links
+            # would point at http:// or an internal host.
+            raise ValueError(
+                "PUBLIC_BASE_URL must be set to the https:// address when HTTPS_ONLY=true"
+            )
         return self
 
 

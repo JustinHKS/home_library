@@ -41,3 +41,13 @@ def test_set_password(db: Session, user: User) -> None:
 def test_set_password_unknown_user(db: Session) -> None:
     with pytest.raises(UserError, match="No user"):
         set_password(db, "ghost", "long-enough")
+
+
+def test_username_race_becomes_friendly_error(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Simulate losing a race: the pre-check sees no user, but the insert hits UNIQUE."""
+    from app.services import users
+
+    create_user(db, "sam", "long-enough")
+    monkeypatch.setattr(users, "get_user", lambda *_: None)
+    with pytest.raises(UserError, match="taken"):
+        create_user(db, "sam", "long-enough")

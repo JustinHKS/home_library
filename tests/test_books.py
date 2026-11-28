@@ -210,3 +210,43 @@ def test_library_escapes_titles(auth_client: TestClient, db: Session) -> None:
     page = auth_client.get("/")
     assert "<script>alert(1)</script>" not in page.text
     assert "&lt;script&gt;" in page.text
+
+
+# --- Regression tests for code-review fixes ------------------------------------------------
+
+
+@pytest.mark.parametrize("value", ["²", "99999999999999999999", "-1", "1.5", " 1"])
+def test_odd_filter_ids_are_ignored_not_500(
+    auth_client: TestClient, db: Session, value: str
+) -> None:
+    _book(db, "Dune")
+    for param in ("genre", "location"):
+        response = auth_client.get(f"/?{param}={value}")
+        assert response.status_code == 200, (param, value)
+
+
+def test_odd_year_is_a_field_error(db: Session) -> None:
+    with pytest.raises(books.BookValidationError) as exc:
+        books.parse_book_form(db, {"title": "Dune", "year": "²"})
+    assert "year" in exc.value.errors
+
+
+def test_parse_id() -> None:
+    assert books.parse_id("42") == 42
+    assert books.parse_id("") is None
+    assert books.parse_id("²") is None
+    assert books.parse_id("1" * 30) is None
+
+
+def test_duplicate_warning_asks_to_reselect_photo(auth_client: TestClient, db: Session) -> None:
+    from tests.conftest import make_image
+
+    _book(db, "1984", isbn13="9780141036144")
+    token = get_csrf(auth_client, "/books/new")
+    response = auth_client.post(
+        "/books",
+        data={"title": "1984", "isbn": "9780141036144", "csrf_token": token},
+        files={"cover_file": ("c.png", make_image(fmt="PNG"), "image/png")},
+    )
+    assert response.status_code == 409
+    assert "cover_file-error" in response.text

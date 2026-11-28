@@ -1,5 +1,12 @@
 # Secrets and runtime data
 .env
+# Never commit keys (safety net; keep SSH keys in ~/.ssh)
+/key
+/key.pub
+*.pem
+*.key
+id_rsa*
+id_ed25519*
 # data/ is kept (empty) so Docker bind-mounts it as your user, not root.
 data/*
 !data/.gitkeep

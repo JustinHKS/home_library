@@ -9,6 +9,7 @@ cover hosts are fetched, every redirect hop is re-checked, and the response size
 import io
 import logging
 import os
+import secrets
 import tempfile
 import warnings
 from pathlib import Path
@@ -148,17 +149,22 @@ async def cache_cover(
     """Background task: download a book's cover and record it. Safe if the book was deleted
     or its cover changed meanwhile."""
     dest = cover_file(data_dir, book_id)
-    if not await fetch_and_store(client, url, dest):
-        return False
-    with sessionmaker() as db:
-        book = db.get(Book, book_id)
-        if book is None:
-            dest.unlink(missing_ok=True)
+    # Download to a side file and only move it into place once we know the book still wants
+    # this URL; otherwise a slow download could overwrite a photo uploaded meanwhile.
+    part = dest.with_name(f"{book_id}.{secrets.token_hex(4)}.part")
+    try:
+        if not await fetch_and_store(client, url, part):
             return False
-        if book.cover_url_source != url:  # replaced while we were downloading
-            return False
-        book.cover_path = dest.name
-        db.commit()
+        with sessionmaker() as db:
+            book = db.get(Book, book_id)
+            # Deleted, or cover replaced/removed while we were downloading.
+            if book is None or book.cover_url_source != url:
+                return False
+            os.replace(part, dest)
+            book.cover_path = dest.name
+            db.commit()
+    finally:
+        part.unlink(missing_ok=True)
     return True
 
 

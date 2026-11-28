@@ -8,13 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.auth import AdminUser, log_in, require_admin, verify_csrf
 from app.config import Settings
-from app.db import get_db
 from app.errors import UserError
+from app.routers.deps import Db
 from app.services import invites
 from app.services.users import USERNAME_RULES
 from app.templating import templates
-
-Db = Annotated[Session, Depends(get_db)]
 
 admin_router = APIRouter(
     prefix="/admin/invites", dependencies=[Depends(require_admin), Depends(verify_csrf)]

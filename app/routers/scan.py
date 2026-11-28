@@ -61,7 +61,8 @@ def scan_page(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
 
 @router.post("/shelf")
 def set_shelf(request: Request, db: Db, location_id: Annotated[str, Form()] = "") -> Response:
-    location = db.get(Location, int(location_id)) if location_id.isdigit() else None
+    location_pk = book_svc.parse_id(location_id)
+    location = db.get(Location, location_pk) if location_pk is not None else None
     remember_location(request, location.id if location else None)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -117,7 +118,8 @@ async def save(
         return _card(request, {"state": "error", "message": str(exc)}, status_code=400)
 
     book = book_svc.create_book(db, data, user)
-    remember_location(request, book.location_id)
+    # Don't remember book.location_id here: it comes from the card, which may predate a shelf
+    # change made with the "Adding to" selector, and would undo that change.
     schedule_cover_download(background, request, book)
     response = _card(request, {"state": "saved", "book": book, "recent": _recent(db, user)})
     # scan.js listens for this to resume scanning.

@@ -35,4 +35,15 @@ def test_production_rejects_placeholder_secret() -> None:
 
 
 def test_production_accepts_real_secret() -> None:
-    assert Settings(https_only=True, secret_key="a-long-random-value").https_only
+    settings = Settings(
+        https_only=True,
+        secret_key="a-long-random-value",
+        public_base_url="https://books.example.com",
+    )
+    assert settings.https_only
+
+
+@pytest.mark.parametrize("base_url", [None, "", "http://books.example.com"])
+def test_production_requires_https_public_base_url(base_url: str | None) -> None:
+    with pytest.raises(ValidationError, match="PUBLIC_BASE_URL"):
+        Settings(https_only=True, secret_key="a-long-random-value", public_base_url=base_url)
