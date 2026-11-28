@@ -6,14 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import MIN_PASSWORD_LENGTH, hash_password, normalize_username
+from app.errors import UserError
 from app.models import User
 
 USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
 USERNAME_RULES = "2 to 32 characters: letters, numbers, dot, dash or underscore"
-
-
-class UserError(ValueError):
-    """A user-facing validation error (safe to show in forms and CLI output)."""
 
 
 def validate_username(username: str) -> str:

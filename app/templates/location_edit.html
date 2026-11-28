@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Edit location · {{ app_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/locations">Shelves</a></li><li>Edit</li></ul></nav>
+<h1>Edit location</h1>
+<form method="post" action="/locations/{{ location.id }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <label>Room <input name="room" value="{{ location.room }}" required></label>
+  <label>Bookcase <input name="bookcase" value="{{ location.bookcase }}"></label>
+  <label>Shelf <input name="shelf" value="{{ location.shelf }}"></label>
+  <div class="form-actions">
+    <button type="submit">Save</button>
+    <a href="/locations" role="button" class="secondary outline">Cancel</a>
+  </div>
+</form>
+{% endblock %}

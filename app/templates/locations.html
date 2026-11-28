@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Shelves · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Shelves</h1>
+
+<details {% if error or not rooms %}open{% endif %} class="add-panel">
+  <summary role="button" class="secondary outline">Add a location</summary>
+  <form method="post" action="/locations">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="grid">
+      <label>Room <input name="room" value="{{ form.room if form else '' }}" placeholder="Living room" required></label>
+      <label>Bookcase <input name="bookcase" value="{{ form.bookcase if form else '' }}" placeholder="Bookcase A"></label>
+    </div>
+    <div class="grid">
+      <label>Shelf <input name="shelf" value="{{ form.shelf if form else '' }}" placeholder="Shelf 2"></label>
+      <label>…or number of shelves
+        <input type="number" name="shelf_count" min="1" max="30" value="{{ form.shelf_count or '' if form else '' }}" placeholder="e.g. 5 → Shelf 1–5">
+      </label>
+    </div>
+    <button type="submit">Add</button>
+  </form>
+</details>
+
+{% if rooms %}
+  {% for room, locs in rooms %}
+  <section class="room">
+    <h2>{{ room }}</h2>
+    <ul class="location-list">
+      {% for loc in locs %}
+      <li>
+        <a href="/?location={{ loc.id }}" class="location-name">{{ loc.label }}</a>
+        <span class="muted">{{ counts.get(loc.id, 0) }} book{{ '' if counts.get(loc.id, 0) == 1 else 's' }}</span>
+        <span class="row-actions">
+          <a href="/locations/{{ loc.id }}/edit">Edit</a>
+          <form method="post" action="/locations/{{ loc.id }}/delete" class="inline-form"
+                data-confirm="Delete {{ loc.label }}? Its books are kept, without a location.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="link-button">Delete</button>
+          </form>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+{% else %}
+  <p class="muted">No locations yet. Add the rooms, bookcases and shelves your books live on.</p>
+{% endif %}
+{% endblock %}

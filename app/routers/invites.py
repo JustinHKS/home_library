@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.auth import AdminUser, log_in, require_admin, verify_csrf
 from app.config import Settings
 from app.db import get_db
+from app.errors import UserError
 from app.services import invites
-from app.services.users import USERNAME_RULES, UserError
+from app.services.users import USERNAME_RULES
 from app.templating import templates
 
 Db = Annotated[Session, Depends(get_db)]

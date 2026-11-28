@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Genres · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Genres</h1>
+
+{% if not genres %}
+<article>
+  <p>No genres yet. Start with a ready-made list (24 common genres with matching keywords), then edit it to suit you.</p>
+  <form method="post" action="/genres/seed">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Add starter genres</button>
+  </form>
+</article>
+{% endif %}
+
+<details {% if error %}open{% endif %} class="add-panel">
+  <summary role="button" class="secondary outline">Add a genre</summary>
+  <form method="post" action="/genres">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <label>Name <input name="name" value="{{ form.name if form else '' }}" required></label>
+    <label>Keywords <small>(comma-separated; used to suggest this genre for scanned books)</small>
+      <input name="keywords" value="{{ form.keywords if form else '' }}" placeholder="e.g. mystery, detective, crime">
+    </label>
+    <button type="submit">Add</button>
+  </form>
+</details>
+
+{% if genres %}
+<ul class="location-list">
+  {% for genre in genres %}
+  <li>
+    <a href="/?genre={{ genre.id }}" class="location-name">{{ genre.name }}</a>
+    <span class="muted">{{ counts.get(genre.id, 0) }} book{{ '' if counts.get(genre.id, 0) == 1 else 's' }}</span>
+    <span class="row-actions">
+      <a href="/genres/{{ genre.id }}/edit">Edit</a>
+      <form method="post" action="/genres/{{ genre.id }}/delete" class="inline-form"
+            data-confirm="Delete {{ genre.name }}? Its books are kept, without a genre.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link-button">Delete</button>
+      </form>
+    </span>
+    {% if genre.keywords %}<small class="keywords muted">{{ genre.keywords }}</small>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

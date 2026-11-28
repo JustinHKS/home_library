@@ -2,8 +2,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.auth import authenticate, verify_password
+from app.errors import UserError
 from app.models import User
-from app.services.users import UserError, create_user, set_password, validate_username
+from app.services.users import create_user, set_password, validate_username
 from tests.conftest import TEST_PASSWORD
 
 

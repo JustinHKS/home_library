@@ -43,8 +43,8 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 ## Data model
 - `users`: username (unique, stored **lowercase**, so logins are case-insensitive), password_hash, is_admin. All users share one library. **Admins** (anyone created with the CLI) can invite people. **Members** (anyone who joined by invite) can do everything else.
 - `invitations`: token_hash (SHA-256; the plain token is never stored, so a link is shown only once, when created), label, created_by, expires_at (1–30 days, default 7), used_at/used_by, revoked_at.
-- `locations`: room, bookcase, shelf, with unique (room, bookcase, shelf). It is displayed as `Living room > Bookcase A > Shelf 2`.
-- `genres`: name (unique), keywords (comma-separated, drives suggestions), sort_order.
+- `locations`: room (required), bookcase and shelf (may be empty), unique ignoring case. The label joins the non-empty parts: `Living room > Bookcase A > Shelf 2`. Sorted naturally, so Shelf 2 comes before Shelf 10. "Number of shelves" creates Shelf 1..N in one go.
+- `genres`: name (unique, ignoring case), keywords (comma-separated, lowercase; drives suggestions), sort_order. `seed-genres` (CLI, or a button when the list is empty) adds 24 starter genres and never overwrites edits. Members and admins can both manage shelves and genres. Deleting either keeps its books, with that field emptied.
 - `books`: isbn13 (nullable, indexed, **not unique**, since second copies are allowed), title, authors, publisher, year, cover_path, cover_url_source, genre_id, location_id, notes, added_by, added_at, updated_at.
 - Planned additions, each with its own migration:
   - M4: `books.subjects` and `books.description`, from the lookup. The recommender matches on these.
@@ -74,6 +74,10 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 ## Conventions
 - Logic goes in `services/`, and routers stay thin. Services take a SQLAlchemy `Session` and plain arguments, which keeps them testable without HTTP.
 - htmx fragments go in `templates/partials/`. Full pages extend `base.html`.
+- Logged-in routers use `APIRouter(dependencies=PROTECTED)` and the `Db` alias from `routers/deps.py`.
+- Forms follow POST → redirect (303) → GET, with `flash(request, msg)` for the notice. On a `UserError`, re-render the form with a 400 instead.
+- **No inline JS** (`onclick`, `<script>` bodies): use `data-*` hooks in `static/js/app.js` (`data-confirm`, `data-copy`, `data-autosubmit`), so production can use a strict CSP.
+- Navigation: Library, Scan and Add are in the top bar (desktop) and bottom bar (phone). Everything else lives in the **Menu** dropdown.
 - **Tests never hit the network**: mock with respx using JSON in `tests/fixtures/`. Integration tests use a temporary SQLite DB.
 - Every schema change gets an Alembic migration. Don't edit applied migrations.
 - Datetime columns use `UTCDateTime` (in `models.py`), not bare `DateTime`. SQLite drops timezones, and this type stores UTC and returns aware values. Always use `utcnow()`, never naive datetimes. `migrations/env.py` writes it into migrations as `sa.DateTime(timezone=True)`.

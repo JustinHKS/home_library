@@ -62,3 +62,30 @@ main.container { padding-top: 1.5rem; }
 .badge { font-size: 0.8rem; padding: 0.1rem 0.5rem; border-radius: 1rem;
          background: var(--pico-muted-border-color); }
 .badge-pending { background: var(--pico-primary-background); color: var(--pico-primary-inverse); }
+
+/* Shared bits */
+.link-button {
+  background: none; border: none; padding: 0; margin: 0; width: auto;
+  color: var(--pico-primary); cursor: pointer; font-size: inherit; text-decoration: underline;
+}
+.dropdown .link-button { color: inherit; text-decoration: none; }
+.form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+.form-actions > * { margin: 0; }
+.flash { padding: 0.6rem 0.9rem; border-radius: var(--pico-border-radius);
+         background: var(--pico-ins-color); color: #fff; }
+.flash-error { background: var(--pico-del-color); }
+.flash-info { background: var(--pico-secondary-background); }
+.add-panel { margin-bottom: 2rem; }
+.add-panel > summary[role="button"] { width: auto; display: inline-block; }
+.add-panel form { margin-top: 1rem; }
+
+/* Location and genre lists */
+.room h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+.location-list { list-style: none; padding: 0; margin: 0; }
+.location-list li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem;
+  padding: 0.6rem 0; border-bottom: 1px solid var(--pico-muted-border-color); list-style: none;
+}
+.location-name { flex: 1 1 12rem; }
+.row-actions { display: flex; gap: 1rem; font-size: 0.9rem; }
+.keywords { flex-basis: 100%; font-size: 0.8rem; }

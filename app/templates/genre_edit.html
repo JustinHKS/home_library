@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Edit genre · {{ app_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/genres">Genres</a></li><li>Edit</li></ul></nav>
+<h1>Edit genre</h1>
+<form method="post" action="/genres/{{ genre.id }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <label>Name <input name="name" value="{{ genre.name }}" required></label>
+  <label>Keywords <small>(comma-separated)</small>
+    <textarea name="keywords" rows="3">{{ genre.keywords }}</textarea>
+  </label>
+  <label>Sort order <small>(lower comes first)</small>
+    <input type="number" name="sort_order" value="{{ genre.sort_order }}">
+  </label>
+  <div class="form-actions">
+    <button type="submit">Save</button>
+    <a href="/genres" role="button" class="secondary outline">Cancel</a>
+  </div>
+</form>
+{% endblock %}

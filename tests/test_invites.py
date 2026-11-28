@@ -5,9 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.errors import UserError
 from app.models import Invitation, User, utcnow
 from app.services import invites
-from app.services.users import UserError, get_user
+from app.services.users import get_user
 from tests.conftest import get_csrf, login
 
 # --- Service --------------------------------------------------------------------------------

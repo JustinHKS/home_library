@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="{{ url_for('static', path='vendor/pico.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
   <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 {# htmx copies hx-headers onto every request it makes, so each htmx POST carries the CSRF token. #}
 <body hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
@@ -19,14 +21,24 @@
         <li class="nav-desktop"><a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a></li>
         <li class="nav-desktop"><a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a></li>
         <li class="nav-desktop"><a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a></li>
-        {% if current_user.is_admin %}
-        <li><a href="/admin/invites" {% if active == 'invites' %}aria-current="page"{% endif %}>Invite</a></li>
-        {% endif %}
         <li>
-          <form method="post" action="/logout" class="logout-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="secondary outline" title="Signed in as {{ current_user.username }}">Sign out</button>
-          </form>
+          <details class="dropdown">
+            <summary>Menu</summary>
+            <ul dir="rtl">
+              <li><a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>Shelves</a></li>
+              <li><a href="/genres" {% if active == 'genres' %}aria-current="page"{% endif %}>Genres</a></li>
+              <li><a href="/export.csv">Export CSV</a></li>
+              {% if current_user.is_admin %}
+              <li><a href="/admin/invites" {% if active == 'invites' %}aria-current="page"{% endif %}>Invite people</a></li>
+              {% endif %}
+              <li>
+                <form method="post" action="/logout" class="logout-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="link-button">Sign out ({{ current_user.username }})</button>
+                </form>
+              </li>
+            </ul>
+          </details>
         </li>
       </ul>
       {% endif %}
@@ -34,6 +46,9 @@
   </header>
 
   <main class="container">
+    {% for category, message in flashes %}
+    <p class="flash flash-{{ category }}" role="status">{{ message }}</p>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 
@@ -44,5 +59,6 @@
     <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a>
   </nav>
   {% endif %}
+  {% block scripts %}{% endblock %}
 </body>
 </html>

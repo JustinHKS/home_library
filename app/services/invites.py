@@ -7,8 +7,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.errors import UserError
 from app.models import Invitation, User, utcnow
-from app.services.users import UserError, create_user
+from app.services.users import create_user
 
 DEFAULT_EXPIRY_DAYS = 7
 MAX_EXPIRY_DAYS = 30

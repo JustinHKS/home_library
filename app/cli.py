@@ -4,6 +4,7 @@ python -m app.cli create-user alice
 python -m app.cli set-password alice
 python -m app.cli list-users
 python -m app.cli delete-user alice
+python -m app.cli seed-genres
 """
 
 import argparse
@@ -16,8 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
+from app.errors import UserError
 from app.models import User
-from app.services.users import UserError, create_user, get_user, set_password
+from app.services.genres import seed_default_genres
+from app.services.users import create_user, get_user, set_password
 
 
 def prompt_new_password() -> str:
@@ -50,6 +53,7 @@ def main(
     for name in ("create-user", "set-password", "delete-user"):
         sub.add_parser(name).add_argument("username")
     sub.add_parser("list-users")
+    sub.add_parser("seed-genres")
     args = parser.parse_args(argv)
 
     if session_factory is None:
@@ -68,6 +72,8 @@ def main(
                 print(f"Deleted user '{args.username.strip().lower()}'.")
             elif args.command == "list-users":
                 print("\n".join(list_users(db)) or "(no users)")
+            elif args.command == "seed-genres":
+                print(f"Added {seed_default_genres(db)} starter genres.")
     except UserError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

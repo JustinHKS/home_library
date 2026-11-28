@@ -103,7 +103,7 @@ class Location(Base):
 
     @property
     def label(self) -> str:
-        return f"{self.room} > {self.bookcase} > {self.shelf}"
+        return " > ".join(part for part in (self.room, self.bookcase, self.shelf) if part)
 
 
 class Genre(Base):
