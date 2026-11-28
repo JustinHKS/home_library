@@ -12,6 +12,7 @@ from app.auth import (
     authenticate,
     log_in,
     log_out,
+    normalize_username,
     safe_next,
     verify_csrf,
 )
@@ -35,8 +36,8 @@ def login(
     next: Annotated[str, Form()] = "/",
 ) -> Response:
     limiter: LoginRateLimiter = request.app.state.login_limiter
-    username = username.strip()
-    key = username.casefold()
+    username = normalize_username(username)
+    key = username
     context = {"next": safe_next(next), "username": username}
 
     if not limiter.try_acquire(key):

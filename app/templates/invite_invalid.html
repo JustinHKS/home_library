@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Invite unavailable · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="empty-state">
+  <h1>This invite link can't be used</h1>
+  <p>It may have expired, been cancelled, or already been used. Ask whoever sent it for a new one.</p>
+  <p class="actions"><a href="/login" role="button" class="secondary outline">Go to sign in</a></p>
+</section>
+{% endblock %}

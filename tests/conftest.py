@@ -9,10 +9,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.cli import create_user
 from app.config import Settings
 from app.main import create_app
 from app.models import User
+from app.services.users import create_user
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_PASSWORD = "correct-horse-battery"
@@ -54,7 +54,14 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 @pytest.fixture
 def user(db: Session) -> User:
-    return create_user(db, "alice", TEST_PASSWORD)
+    """An admin, like every user made with the CLI."""
+    return create_user(db, "alice", TEST_PASSWORD, is_admin=True)
+
+
+@pytest.fixture
+def member(db: Session) -> User:
+    """A regular user, like everyone who joins through an invite."""
+    return create_user(db, "bob", TEST_PASSWORD)
 
 
 def get_csrf(client: TestClient, path: str = "/login") -> str:

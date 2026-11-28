@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.auth import LoginRateLimiter, authenticate, hash_password, safe_next, verify_password
-from app.cli import create_user, set_password
 from app.models import User
+from app.services.users import create_user, set_password
 from tests.conftest import TEST_PASSWORD, get_csrf, login
 
 # --- Unit: passwords, redirects, rate limiter ---------------------------------------------

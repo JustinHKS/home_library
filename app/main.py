@@ -11,7 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import auth, pages
+from app.routers import auth, invites, pages
 from app.templating import templates
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -53,5 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth.router)
+    app.include_router(invites.admin_router)
+    app.include_router(invites.public_router)
     app.include_router(pages.router)
     return app

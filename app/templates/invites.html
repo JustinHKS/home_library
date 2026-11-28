@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Invites · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Invite people</h1>
+
+{% if new_link %}
+<article class="invite-new" aria-live="polite">
+  <header><strong>Invite link{% if new_invite.label %} for {{ new_invite.label }}{% endif %}</strong></header>
+  <p>Send this link however you like. It works once and expires
+     {{ new_invite.expires_at.strftime("%-d %b %Y") }}. <strong>It won't be shown again.</strong></p>
+  <div class="copy-row">
+    <input id="invite-link" value="{{ new_link }}" readonly aria-label="Invite link">
+    <button type="button" data-copy="#invite-link">Copy</button>
+  </div>
+  <footer><small>The person opening it must be able to reach this app (they need access to your Tailscale network).</small></footer>
+</article>
+{% endif %}
+
+<form method="post" action="/admin/invites" class="invite-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <div class="grid">
+    <label>Who is it for? <small>(optional, just for your list)</small>
+      <input name="label" maxlength="100" placeholder="e.g. Mum">
+    </label>
+    <label>Expires after (days)
+      <input type="number" name="days" min="1" max="{{ max_days }}" value="{{ default_days }}" required>
+    </label>
+  </div>
+  <button type="submit">Create invite link</button>
+</form>
+
+<h2>Invites</h2>
+{% if invites %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>For</th><th>Status</th><th>Created</th><th>Expires</th><th></th></tr></thead>
+  <tbody>
+  {% for inv in invites %}
+    {% set st = inv.status() %}
+    <tr>
+      <td>{{ inv.label or "—" }}</td>
+      <td><span class="badge badge-{{ st }}">{{ st }}</span>
+        {% if st == "used" and inv.used_by %}<small>by {{ inv.used_by.username }}</small>{% endif %}</td>
+      <td>{{ inv.created_at.strftime("%-d %b") }}{% if inv.created_by %} <small>by {{ inv.created_by.username }}</small>{% endif %}</td>
+      <td>{{ inv.expires_at.strftime("%-d %b %Y") }}</td>
+      <td>
+        {% if st == "pending" %}
+        <form method="post" action="/admin/invites/{{ inv.id }}/revoke" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="secondary outline">Revoke</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No invites yet.</p>
+{% endif %}
+<script src="{{ url_for('static', path='js/copy.js') }}" defer></script>
+{% endblock %}

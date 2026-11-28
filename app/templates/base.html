@@ -19,6 +19,9 @@
         <li class="nav-desktop"><a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a></li>
         <li class="nav-desktop"><a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a></li>
         <li class="nav-desktop"><a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a></li>
+        {% if current_user.is_admin %}
+        <li><a href="/admin/invites" {% if active == 'invites' %}aria-current="page"{% endif %}>Invite</a></li>
+        {% endif %}
         <li>
           <form method="post" action="/logout" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

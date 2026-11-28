@@ -44,8 +44,13 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+def normalize_username(username: str) -> str:
+    """Usernames are case-insensitive: stored and compared lowercase."""
+    return username.strip().lower()
+
+
 def authenticate(db: Session, username: str, password: str) -> User | None:
-    user = db.scalar(select(User).where(User.username == username))
+    user = db.scalar(select(User).where(User.username == normalize_username(username)))
     if user is None:
         verify_password(_DUMMY_HASH, password)
         return None
@@ -108,6 +113,15 @@ def require_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> U
 
 
 CurrentUser = Annotated[User, Depends(require_user)]
+
+
+def require_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins can do this")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]
 
 
 def safe_next(next_path: str | None) -> str:

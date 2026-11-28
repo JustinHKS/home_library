@@ -41,7 +41,8 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 ```
 
 ## Data model
-- `users`: username (unique), password_hash. **Several users share one library, with no roles.** Users are created only via the CLI (no sign-up page).
+- `users`: username (unique, stored **lowercase**, so logins are case-insensitive), password_hash, is_admin. All users share one library. **Admins** (anyone created with the CLI) can invite people. **Members** (anyone who joined by invite) can do everything else.
+- `invitations`: token_hash (SHA-256; the plain token is never stored, so a link is shown only once, when created), label, created_by, expires_at (1–30 days, default 7), used_at/used_by, revoked_at.
 - `locations`: room, bookcase, shelf, with unique (room, bookcase, shelf). It is displayed as `Living room > Bookcase A > Shelf 2`.
 - `genres`: name (unique), keywords (comma-separated, drives suggestions), sort_order.
 - `books`: isbn13 (nullable, indexed, **not unique**, since second copies are allowed), title, authors, publisher, year, cover_path, cover_url_source, genre_id, location_id, notes, added_by, added_at, updated_at.
@@ -64,6 +65,7 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - **Deploy:** the Pi pulls the image from GHCR and runs `deploy/docker-compose.prod.yml` (bound to 127.0.0.1:8000, `./data` volume). The container runs `alembic upgrade head` on start.
 - **Backups:** `scripts/backup.sh` runs nightly from host cron. It uses `sqlite3 .backup` (never `cp` on a live DB) plus a tar of covers, and keeps 14 copies.
 
+- **Invitations:** an admin creates a single-use link at `/admin/invites` and sends it however they like, as a **copyable link only, with no email or SMTP**. The invitee opens `/invite/<token>`, picks a username and password, and is logged in. Claiming the invite and creating the user happen in one transaction (`UPDATE … WHERE used_at IS NULL`). Links use `PUBLIC_BASE_URL` if set. The invitee must be able to reach the app, which means they need access to the tailnet.
 - **Ebooks (M9):** EPUBs are added by **browser upload only** and offered as a **download only** (no in-browser reader). Title, author, ISBN and cover are read from the EPUB's metadata (use defusedxml, check the zip size limit). Files are stored in `data/ebooks/` and never committed. Downloads require login.
 - **Recommendations (M10):** no LLM, and **no per-user reading log** (all users share one library). The "What should I read?" box and "more like this" search the library first by subjects, genre and author. If a match is owned, show where it is (shelf or eBook). Otherwise use `rec_candidates`, labelled "not in your library". The candidates are refreshed every 2–4 weeks by host cron running `python -m app.cli refresh-recommendations`, from **Open Library** (trending, the library's genres/subjects, authors already owned) and **Google Books** (descriptions and categories). Questions are answered from the local table and never call the internet.
 
@@ -72,6 +74,8 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - htmx fragments go in `templates/partials/`. Full pages extend `base.html`.
 - **Tests never hit the network**: mock with respx using JSON in `tests/fixtures/`. Integration tests use a temporary SQLite DB.
 - Every schema change gets an Alembic migration. Don't edit applied migrations.
+- Datetime columns use `UTCDateTime` (in `models.py`), not bare `DateTime`. SQLite drops timezones, and this type stores UTC and returns aware values. Always use `utcnow()`, never naive datetimes. `migrations/env.py` writes it into migrations as `sa.DateTime(timezone=True)`.
+- Validation errors that are safe to show the user raise `UserError` (from `services/users.py`). Routers catch it and re-render the form with a 400.
 - Type hints everywhere, and `mypy app` must pass. ruff is the formatter.
 - **No secrets in the repo:** config comes from `.env` via pydantic-settings, and `.env.example` documents every variable. Never commit `.env`, `data/` or `backups/`.
 - No new runtime dependency or CDN without a clear reason. JS stays small and vanilla.

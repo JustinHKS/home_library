@@ -1,4 +1,4 @@
-"""Admin commands. There is no sign-up page, so users are managed from the command line.
+"""Admin commands. Users made here are admins; everyone else joins through an invite link.
 
 python -m app.cli create-user alice
 python -m app.cli set-password alice
@@ -14,63 +14,30 @@ from collections.abc import Callable, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import MIN_PASSWORD_LENGTH, hash_password
 from app.config import get_settings
 from app.db import make_engine, make_sessionmaker
 from app.models import User
-
-
-class CliError(Exception):
-    pass
+from app.services.users import UserError, create_user, get_user, set_password
 
 
 def prompt_new_password() -> str:
     password = getpass.getpass("Password: ")
     if getpass.getpass("Repeat password: ") != password:
-        raise CliError("Passwords don't match.")
+        raise UserError("Passwords don't match.")
     return password
 
 
-def _validate_password(password: str) -> None:
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise CliError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
-
-
-def _get_user(db: Session, username: str) -> User:
-    username = username.strip()  # match create-user and login, which strip too
-    user = db.scalar(select(User).where(User.username == username))
-    if user is None:
-        raise CliError(f"No user named '{username}'.")
-    return user
-
-
-def create_user(db: Session, username: str, password: str) -> User:
-    username = username.strip()
-    if not username:
-        raise CliError("Username can't be empty.")
-    if db.scalar(select(User).where(User.username == username)):
-        raise CliError(f"User '{username}' already exists.")
-    _validate_password(password)
-    user = User(username=username, password_hash=hash_password(password))
-    db.add(user)
-    db.commit()
-    return user
-
-
-def set_password(db: Session, username: str, password: str) -> None:
-    user = _get_user(db, username)
-    _validate_password(password)
-    user.password_hash = hash_password(password)
-    db.commit()
-
-
 def delete_user(db: Session, username: str) -> None:
-    db.delete(_get_user(db, username))
+    user = get_user(db, username)
+    if user is None:
+        raise UserError(f"No user named '{username.strip().lower()}'.")
+    db.delete(user)
     db.commit()
 
 
 def list_users(db: Session) -> list[str]:
-    return list(db.scalars(select(User.username).order_by(User.username)))
+    users = db.scalars(select(User).order_by(User.username))
+    return [f"{u.username}{' (admin)' if u.is_admin else ''}" for u in users]
 
 
 def main(
@@ -91,17 +58,17 @@ def main(
     try:
         with session_factory() as db:
             if args.command == "create-user":
-                create_user(db, args.username, password_prompt())
-                print(f"Created user '{args.username.strip()}'.")
+                user = create_user(db, args.username, password_prompt(), is_admin=True)
+                print(f"Created admin user '{user.username}'.")
             elif args.command == "set-password":
                 set_password(db, args.username, password_prompt())
-                print(f"Password updated for '{args.username}'.")
+                print(f"Password updated for '{args.username.strip().lower()}'.")
             elif args.command == "delete-user":
                 delete_user(db, args.username)
-                print(f"Deleted user '{args.username}'.")
+                print(f"Deleted user '{args.username.strip().lower()}'.")
             elif args.command == "list-users":
                 print("\n".join(list_users(db)) or "(no users)")
-    except CliError as exc:
+    except UserError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

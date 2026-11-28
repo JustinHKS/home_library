@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Join · {{ app_name }}{% endblock %}
+{% block content %}
+<article class="login-card">
+  <h1>Join {{ app_name }}</h1>
+  <p class="muted">You've been invited. Choose a username and password.</p>
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/invite/{{ token }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Username
+      <input name="username" value="{{ username or '' }}" autocomplete="username"
+             autocapitalize="none" required autofocus aria-describedby="username-help">
+      <small id="username-help">{{ username_rules }}</small>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+    </label>
+    <label>Repeat password
+      <input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required>
+    </label>
+    <button type="submit">Create account</button>
+  </form>
+</article>
+{% endblock %}
