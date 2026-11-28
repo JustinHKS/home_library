@@ -38,21 +38,21 @@ def test_export_all(auth_client: TestClient, db: Session, user: User) -> None:
     assert dune["title"] == "Dune" and dune["genre"] == "Sci-Fi"
     assert dune["location"] == "Study > A > 2" and dune["shelf"] == "2"
     assert dune["added_by"] == "alice"
-    assert rows[2][2] == "Émile"
+    assert rows[2][COLUMNS.index("title")] == "Émile"
 
 
 def test_export_honours_filters(auth_client: TestClient, db: Session) -> None:
     db.add_all([Book(title="Dune"), Book(title="Emma")])
     db.commit()
     rows = _rows(auth_client.get("/export.csv?q=emma").text)
-    assert [r[2] for r in rows[1:]] == ["Emma"]
+    assert [r[COLUMNS.index("title")] for r in rows[1:]] == ["Emma"]
 
 
 def test_export_neutralises_formulas(auth_client: TestClient, db: Session) -> None:
     db.add(Book(title='=HYPERLINK("http://evil","click")', notes="+cmd"))
     db.commit()
     rows = _rows(auth_client.get("/export.csv").text)
-    assert rows[1][2].startswith("'=")
+    assert rows[1][COLUMNS.index("title")].startswith("'=")
     assert rows[1][COLUMNS.index("notes")] == "'+cmd"
 
 

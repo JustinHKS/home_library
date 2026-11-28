@@ -6,6 +6,10 @@
 <ul class="menu-list">
   <li><a href="/genres">{{ icon("tag") }}<span>Genres</span>{{ icon("chevron-right", 18) }}</a></li>
   <li><a href="/locations">{{ icon("shelf") }}<span>Shelves</span>{{ icon("chevron-right", 18) }}</a></li>
+  <li><a href="/account/dropbox">{{ icon("cloud") }}<span>Send ebooks to Dropbox</span>{{ icon("chevron-right", 18) }}</a></li>
+  {% if current_user.is_admin %}
+  <li><a href="/ebooks/upload">{{ icon("ebook") }}<span>Upload ebooks</span>{{ icon("chevron-right", 18) }}</a></li>
+  {% endif %}
   <li><a href="/export.csv">{{ icon("download") }}<span>Export to CSV</span>{{ icon("chevron-right", 18) }}</a></li>
   {% if current_user.is_admin %}
   <li><a href="/admin/invites">{{ icon("user-plus") }}<span>Invite people</span>{{ icon("chevron-right", 18) }}</a></li>

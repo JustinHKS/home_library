@@ -39,6 +39,7 @@ class BookLookup:
     cover_url: str | None = None
     subjects: list[str] = field(default_factory=list)
     description: str = ""
+    pages: int | None = None
 
 
 def make_client() -> httpx.AsyncClient:
@@ -50,6 +51,10 @@ def make_client() -> httpx.AsyncClient:
 def _year(text: str | None) -> int | None:
     match = _YEAR.search(text or "")
     return int(match.group(1)) if match else None
+
+
+def _pages(value: Any) -> int | None:
+    return value if isinstance(value, int) and 10 <= value <= 10_000 else None
 
 
 def _dedupe(items: list[str], limit: int) -> list[str]:
@@ -82,6 +87,7 @@ def parse_open_library(isbn13: str, payload: dict[str, Any]) -> BookLookup | Non
         year=_year(data.get("publish_date")),
         cover_url=cover.get("large") or cover.get("medium"),
         subjects=_dedupe([s.get("name", "") for s in data.get("subjects", [])], MAX_SUBJECTS),
+        pages=_pages(data.get("number_of_pages")),
     )
 
 
@@ -115,6 +121,7 @@ def parse_google_books(isbn13: str, payload: dict[str, Any]) -> BookLookup | Non
             cover_url=cover,
             subjects=_dedupe(subjects, MAX_SUBJECTS),
             description=_strip_html(info.get("description") or "")[:5000],
+            pages=_pages(info.get("pageCount")),
         )
     return None
 

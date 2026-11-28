@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     # Trust Cloudflare's CF-Connecting-IP header for the visitor's IP (production behind the
     # tunnel only; the app port must not be reachable any other way).
     trust_proxy_headers: bool = False
+    # "Send to Dropbox" (optional): a Dropbox app with Full Dropbox access. When unset the
+    # feature is hidden. Register <PUBLIC_BASE_URL>/dropbox/callback as a redirect URI.
+    dropbox_app_key: str | None = None
+    dropbox_app_secret: str | None = None
+    dropbox_default_folder: str = "/Books"
+
+    @property
+    def dropbox_enabled(self) -> bool:
+        return bool(self.dropbox_app_key and self.dropbox_app_secret)
 
     @property
     def database_url(self) -> str:

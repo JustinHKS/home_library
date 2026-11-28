@@ -2,22 +2,23 @@
 {% from "icons.html" import icon %}
 {% set f = results.filters %}
 {% macro page_url(n) -%}
-/?{{ {"q": f.q, "genre": f.genre, "location": f.location, "sort": f.sort, "page": n}|dict_without_empty|urlencode }}
+/?{{ {"q": f.q, "genre": f.genre, "location": f.location, "format": f.format, "sort": f.sort, "page": n}|dict_without_empty|urlencode }}
 {%- endmacro %}
 
 {% if f.active %}
 <div class="chips" aria-label="Active filters">
-  {% if f.q %}<a class="chip" href="/?{{ {'genre': f.genre, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">“{{ f.q }}” {{ icon("x") }}</a>{% endif %}
-  {% for g in genres if f.genre == g.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ g.name }} {{ icon("x") }}</a>{% endfor %}
-  {% if f.genre == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">No genre {{ icon("x") }}</a>{% endif %}
-  {% for loc in locations if f.location == loc.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ loc.label }} {{ icon("x") }}</a>{% endfor %}
-  {% if f.location == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'sort': f.sort}|dict_without_empty|urlencode }}">No location {{ icon("x") }}</a>{% endif %}
+  {% if f.q %}<a class="chip" href="/?{{ {'genre': f.genre, 'location': f.location, 'format': f.format, 'sort': f.sort}|dict_without_empty|urlencode }}">“{{ f.q }}” {{ icon("x") }}</a>{% endif %}
+  {% for g in genres if f.genre == g.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'format': f.format, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ g.name }} {{ icon("x") }}</a>{% endfor %}
+  {% if f.genre == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'format': f.format, 'sort': f.sort}|dict_without_empty|urlencode }}">No genre {{ icon("x") }}</a>{% endif %}
+  {% for loc in locations if f.location == loc.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'format': f.format, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ loc.label }} {{ icon("x") }}</a>{% endfor %}
+  {% if f.format %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ 'eBooks' if f.format == 'ebook' else 'Physical' }} {{ icon("x") }}</a>{% endif %}
+  {% if f.location == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'format': f.format, 'sort': f.sort}|dict_without_empty|urlencode }}">No location {{ icon("x") }}</a>{% endif %}
 </div>
 {% endif %}
 
 <p class="result-count muted">
   {{ results.total }} book{{ '' if results.total == 1 else 's' }}{% if f.active %} found{% endif %}
-  {% if results.total and f.active %}· <a href="/export.csv?{{ {'q': f.q, 'genre': f.genre, 'location': f.location}|dict_without_empty|urlencode }}">export these</a>{% endif %}
+  {% if results.total and f.active %}· <a href="/export.csv?{{ {'q': f.q, 'genre': f.genre, 'location': f.location, 'format': f.format}|dict_without_empty|urlencode }}">export these</a>{% endif %}
 </p>
 
 {% if results.items %}
@@ -25,7 +26,7 @@
   {% for book in results.items %}
   <li>
     <a href="/books/{{ book.id }}" class="book-card">
-      {{ cover(book) }}
+      <span class="cover-wrap">{{ cover(book) }}{% if book.is_ebook %}<span class="ebook-badge">eBook</span>{% endif %}</span>
       <p class="book-title">{{ book.title }}</p>
       <p class="book-author">{{ book.authors or "Unknown author" }}</p>
     </a>

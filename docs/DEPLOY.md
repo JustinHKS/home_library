@@ -102,6 +102,20 @@ tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/
 docker compose -f docker-compose.prod.yml start app
 ```
 
+## Optional: "Send to Dropbox" for ebooks
+
+1. Go to <https://www.dropbox.com/developers/apps> → **Create app** → **Scoped access** →
+   **Full Dropbox** (e-readers sync their own folder, which an "App folder" app can't reach)
+   → name it e.g. `Home Library (yourname)`.
+2. **Permissions** tab: tick `files.content.write` and `account_info.read` → **Submit**.
+3. **Settings** tab: under **Redirect URIs** add `https://library.yourdomain.com/dropbox/callback`
+   (and `http://localhost:8000/dropbox/callback` for local development).
+4. Copy the **App key** and **App secret** into the Pi's `.env` as `DROPBOX_APP_KEY` and
+   `DROPBOX_APP_SECRET` (and optionally `DROPBOX_DEFAULT_FOLDER`), then run `deploy/deploy.sh`
+   or `docker compose -f docker-compose.prod.yml up -d` on the Pi.
+5. Each person opens **More → Send ebooks to Dropbox**, connects their Dropbox and sets the folder
+   their e-reader syncs. A new app is in "development" mode, which allows up to 500 linked users.
+
 ## Troubleshooting
 
 | Symptom | Check |

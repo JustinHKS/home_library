@@ -10,7 +10,7 @@ from app.models import Book
 from app.services.books import Filters, filtered_query
 
 COLUMNS = [
-    "id", "isbn13", "title", "authors", "publisher", "year", "genre", "location",
+    "id", "format", "isbn13", "title", "authors", "publisher", "year", "genre", "location",
     "room", "bookcase", "shelf", "notes", "added_by", "added_at",
 ]  # fmt: skip
 
@@ -28,13 +28,14 @@ def _row(book: Book) -> list[str]:
     loc = book.location
     values: list[object] = [
         book.id,
+        book.format,
         book.isbn13,
         book.title,
         book.authors,
         book.publisher,
         book.year,
         book.genre.name if book.genre else "",
-        loc.label if loc else "",
+        "eBook" if book.is_ebook else (loc.label if loc else ""),
         loc.room if loc else "",
         loc.bookcase if loc else "",
         loc.shelf if loc else "",

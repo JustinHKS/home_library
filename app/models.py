@@ -60,6 +60,11 @@ class User(Base):
     # Admins can invite people. Users made with the CLI are admins; invited users are not.
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # "Send to Dropbox": each user links their own Dropbox. The refresh token is encrypted
+    # with a key derived from SECRET_KEY (services/dropbox.py).
+    dropbox_token_enc: Mapped[str | None] = mapped_column(Text)
+    dropbox_account: Mapped[str | None] = mapped_column(String(200))  # display name/email
+    dropbox_folder: Mapped[str | None] = mapped_column(String(300))  # None → server default
 
 
 class Invitation(Base):
@@ -116,16 +121,25 @@ class Genre(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 
 
+PHYSICAL = "physical"
+EBOOK = "ebook"
+
+
 class Book(Base):
     __tablename__ = "books"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # "physical" (on a shelf) or "ebook" (an EPUB stored in data/ebooks/<id>.epub).
+    format: Mapped[str] = mapped_column(
+        String(10), default=PHYSICAL, server_default=PHYSICAL, index=True
+    )
     # Not unique: owning a second copy is allowed (the UI warns instead).
     isbn13: Mapped[str | None] = mapped_column(String(13), index=True)
     title: Mapped[str] = mapped_column(String(500))
     authors: Mapped[str] = mapped_column(String(500), default="")
     publisher: Mapped[str | None] = mapped_column(String(200))
     year: Mapped[int | None]
+    pages: Mapped[int | None]  # from the lookup; lets recommendations honour "short"/"long"
     cover_path: Mapped[str | None] = mapped_column(String(255))
     cover_url_source: Mapped[str | None] = mapped_column(String(1000))
     notes: Mapped[str] = mapped_column(Text, default="")
@@ -137,6 +151,15 @@ class Book(Base):
     added_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     added_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    # Ebook file details (format == "ebook").
+    ebook_filename: Mapped[str | None] = mapped_column(String(255))  # original upload name
+    ebook_size: Mapped[int | None]
+    ebook_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+
+    @property
+    def is_ebook(self) -> bool:
+        return self.format == EBOOK
 
     genre: Mapped[Genre | None] = relationship()
     location: Mapped[Location | None] = relationship()

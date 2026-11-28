@@ -50,11 +50,14 @@ def _copy_places(copies: list[Any]) -> str:
     """'2 on Study > A > 1, 1 with no location' for duplicate-ISBN warnings."""
     counts: dict[str, int] = {}
     for book in copies:
-        place = book.location.label if book.location else "no location"
+        if getattr(book, "is_ebook", False):
+            place = "as an eBook"
+        elif book.location:
+            place = f"on {book.location.label}"
+        else:
+            place = "with no location"
         counts[place] = counts.get(place, 0) + 1
-    return ", ".join(
-        f"{n} {'with' if place == 'no location' else 'on'} {place}" for place, n in counts.items()
-    )
+    return ", ".join(f"{n} {place}" for place, n in counts.items())
 
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR, context_processors=[_common_context])

@@ -1,0 +1,10 @@
+{% from "icons.html" import icon %}
+<p class="dropbox-result dropbox-{{ state }}" role="status">
+{% if state == "sent" %}
+  {{ icon("check", 18) }} Sent to Dropbox: <code>{{ path }}</code>
+{% elif state == "not_connected" %}
+  {{ message or "Link your Dropbox first." }} <a href="/account/dropbox">Connect Dropbox</a>
+{% else %}
+  {{ icon("alert", 18) }} {{ message }}
+{% endif %}
+</p>

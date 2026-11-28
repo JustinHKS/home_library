@@ -23,7 +23,7 @@
              autocomplete="off" enterkeyhint="search">
       <button type="button" class="filter-toggle secondary outline" data-toggle="#filter-panel"
               aria-controls="filter-panel" aria-expanded="false" aria-label="Filters">
-        {{ icon("filter", 20) }}{% if filters.genre or filters.location or filters.sort != 'recent' %}<span class="dot"></span>{% endif %}
+        {{ icon("filter", 20) }}{% if filters.genre or filters.location or filters.format or filters.sort != 'recent' %}<span class="dot"></span>{% endif %}
       </button>
     </div>
     <div id="filter-panel" class="filter-panel" hidden>
@@ -39,6 +39,13 @@
           <option value="">All locations</option>
           {% for loc in locations %}<option value="{{ loc.id }}" {% if filters.location == loc.id|string %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
           <option value="none" {% if filters.location == 'none' %}selected{% endif %}>No location</option>
+        </select>
+      </label>
+      <label>Format
+        <select name="format">
+          <option value="">Books &amp; eBooks</option>
+          <option value="physical" {% if filters.format == 'physical' %}selected{% endif %}>Physical books</option>
+          <option value="ebook" {% if filters.format == 'ebook' %}selected{% endif %}>eBooks</option>
         </select>
       </label>
       <label>Sort

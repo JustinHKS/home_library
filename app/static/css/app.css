@@ -373,3 +373,26 @@ img.scan-cover { padding: 0; background: var(--hairline); }
 /* htmx indicator styles (htmx's own injected <style> is disabled for the CSP). */
 .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
+
+/* ---- Ebooks -------------------------------------------------------------------------------- */
+.cover-wrap { position: relative; display: block; }
+.ebook-badge {
+  position: absolute; left: 0.4rem; bottom: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 0.3rem;
+  font-size: 0.7rem; font-weight: 700; background: rgb(0 0 0 / 0.7); color: #fff;
+}
+.ebook-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ebook-actions > * { margin: 0; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.ebook-actions > :only-child { grid-column: 1 / -1; }
+.dropbox-result-slot { min-height: 0.5rem; margin-bottom: 1rem; }
+.dropbox-result { margin: 0.25rem 0 0; font-size: 0.9rem; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.dropbox-result code { font-size: 0.8rem; overflow-wrap: anywhere; }
+.dropbox-error { color: var(--pico-del-color); }
+.dropbox-status.connected p { display: flex; gap: 0.5rem; align-items: center; }
+.connect-dropbox { width: 100%; }
+.folder-form { margin-top: 1.5rem; }
+.upload-results { list-style: none; padding: 0; }
+.upload-results li { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--hairline); }
+.upload-results small { flex-basis: 100%; }
+.upload-results .ok .icon { color: var(--pico-ins-color); }
+.upload-results .bad .icon { color: var(--pico-del-color); }
+@media (min-width: 768px) { .connect-dropbox { width: auto; } .ebook-actions { max-width: 28rem; } }

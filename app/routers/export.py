@@ -20,8 +20,9 @@ def export_csv(
     q: Annotated[str, Query(max_length=200)] = "",
     genre: str = "",
     location: str = "",
+    format: str = "",
 ) -> StreamingResponse:
-    filters = Filters(q=q.strip(), genre=genre, location=location)
+    filters = Filters(q=q.strip(), genre=genre, location=location, format=format)
     factory = request.app.state.sessionmaker
 
     def stream() -> Iterator[str]:

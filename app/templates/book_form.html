@@ -4,6 +4,7 @@
 {% block title %}{{ "Edit book" if book else "Add a book" }} · {{ app_name }}{% endblock %}
 {% block content %}
 <h1>{{ "Edit book" if book else "Add a book" }}</h1>
+{% if not book and current_user.is_admin %}<p class="muted"><a href="/ebooks/upload">{{ icon("ebook", 16) }} Upload ebooks (EPUB) instead</a></p>{% endif %}
 
 {% if not book %}
 <form method="get" action="/books/new" class="lookup-form">
@@ -27,6 +28,7 @@
   <input type="hidden" name="cover_url" value="{{ form.cover_url or '' }}">
   <input type="hidden" name="subjects" value="{{ form.subjects or '' }}">
   <input type="hidden" name="description" value="{{ form.description or '' }}">
+  <input type="hidden" name="pages" value="{{ form.pages or '' }}">
 
   {% if copies %}
   <div class="notice" role="alert">
@@ -51,6 +53,9 @@
     <input name="authors" value="{{ form.authors or '' }}" autocomplete="off">
   </label>
 
+  {% if book and book.is_ebook %}
+  <p class="muted">{{ icon("ebook", 18) }} eBook (no shelf)</p>
+  {% else %}
   <label>Location
     <select name="location_id" {{ invalid(errors, 'location_id') }}>
       <option value="">No location</option>
@@ -59,6 +64,7 @@
   </label>
   {{ field_error(errors, 'location_id') }}
   {% if not locations %}<small class="muted field-hint"><a href="/locations">Add your shelves</a> to choose one here.</small>{% endif %}
+  {% endif %}
 
   <label>Genre
     <select name="genre_id" {{ invalid(errors, 'genre_id') }}>

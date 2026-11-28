@@ -1,7 +1,7 @@
 {% from "icons.html" import icon %}
 {% if state == "found" %}
 <form class="scan-card" hx-post="/scan/save" hx-target="#scan-result" hx-disabled-elt="find button">
-  {% for name in ("isbn", "title", "authors", "publisher", "year", "cover_url", "subjects", "description", "location_id") %}
+  {% for name in ("isbn", "title", "authors", "publisher", "year", "cover_url", "subjects", "description", "pages", "location_id") %}
   <input type="hidden" name="{{ name }}" value="{{ form[name] }}">
   {% endfor %}
   <input type="hidden" name="confirm_copy" value="1">

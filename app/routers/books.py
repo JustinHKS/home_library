@@ -17,7 +17,7 @@ from app.routers.deps import (
     schedule_cover_download,
 )
 from app.services import books as svc
-from app.services import covers
+from app.services import covers, ebooks
 from app.services import genres as genre_svc
 from app.services import locations as location_svc
 from app.services.genre_suggest import suggest_genre
@@ -29,7 +29,7 @@ router = APIRouter(dependencies=PROTECTED)
 
 FORM_FIELDS = (
     "title", "authors", "isbn", "publisher", "year", "genre_id", "location_id", "notes",
-    "cover_url", "subjects", "description",
+    "cover_url", "subjects", "description", "pages",
 )  # fmt: skip
 
 
@@ -57,10 +57,13 @@ def library(
     q: Annotated[str, Query(max_length=200)] = "",
     genre: str = "",
     location: str = "",
+    format: str = "",
     sort: str = "recent",
     page: Annotated[int, Query(ge=1)] = 1,
 ) -> HTMLResponse:
-    filters = svc.Filters(q=q.strip(), genre=genre, location=location, sort=sort, page=page)
+    filters = svc.Filters(
+        q=q.strip(), genre=genre, location=location, format=format, sort=sort, page=page
+    )
     results = svc.search(db, filters)
     context = {
         "active": "library",
@@ -156,6 +159,7 @@ def form_from_lookup(db: Db, found: BookLookup) -> dict[str, str]:
         "cover_url": found.cover_url or "",
         "subjects": ", ".join(found.subjects),
         "description": found.description,
+        "pages": str(found.pages or ""),
     }
 
 
@@ -223,9 +227,13 @@ async def create(
 def detail(request: Request, db: Db, book_id: int) -> HTMLResponse:
     book = _get(db, book_id)
     copies = svc.find_copies(db, book.isbn13, exclude_id=book.id)
-    return templates.TemplateResponse(
-        request, "book_detail.html", {"active": "library", "book": book, "copies": copies}
-    )
+    context = {
+        "active": "library",
+        "book": book,
+        "copies": copies,
+        "dropbox_enabled": request.app.state.settings.dropbox_enabled,
+    }
+    return templates.TemplateResponse(request, "book_detail.html", context)
 
 
 @router.get("/books/{book_id}/edit", response_class=HTMLResponse)
@@ -254,6 +262,8 @@ async def update(request: Request, db: Db, book_id: int) -> Response:
     except svc.BookValidationError as exc:
         errors = _reselect_upload(raw, exc.errors)
         return _form_page(request, db, form, book=book, errors=errors, status_code=400)
+    if book.is_ebook:
+        data.location_id = None  # ebooks don't live on a shelf
     upload = await _read_upload(raw)
     svc.update_book(db, book, data)
     flash(request, "Saved.")
@@ -264,10 +274,15 @@ async def update(request: Request, db: Db, book_id: int) -> Response:
 
 
 @router.post("/books/{book_id}/delete")
-def delete(request: Request, db: Db, book_id: int) -> RedirectResponse:
+def delete(request: Request, db: Db, user: CurrentUser, book_id: int) -> RedirectResponse:
     book = _get(db, book_id)
-    title, book_id = book.title, book.id
+    if book.is_ebook and not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins can delete ebooks")
+    title, book_id, was_ebook = book.title, book.id, book.is_ebook
     svc.delete_book(db, book)
-    covers.delete_cover(request.app.state.settings.data_dir, book_id)
+    data_dir = request.app.state.settings.data_dir
+    covers.delete_cover(data_dir, book_id)
+    if was_ebook:
+        ebooks.delete_ebook_file(data_dir, book_id)
     flash(request, f"Deleted “{title}”.")
     return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)

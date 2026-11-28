@@ -8,6 +8,20 @@
   <h1>{{ book.title }}</h1>
   <p class="byline">{{ book.authors or "Unknown author" }}{% if book.year %} · {{ book.year }}{% endif %}</p>
 
+  {% if book.is_ebook %}
+  <div class="where ebook-box">
+    {{ icon("ebook", 20) }}
+    <span>eBook{% if book.ebook_size %} · {{ (book.ebook_size / 1048576)|round(1) }} MB{% endif %}</span>
+  </div>
+  <div class="ebook-actions">
+    <a role="button" href="/books/{{ book.id }}/download" download>{{ icon("download", 18) }} Download</a>
+    {% if dropbox_enabled %}
+    <button type="button" class="secondary" hx-post="/books/{{ book.id }}/dropbox" hx-target="#dropbox-result"
+            hx-disabled-elt="this" hx-indicator="#dropbox-result">{{ icon("cloud", 18) }} Send to my Dropbox</button>
+    {% endif %}
+  </div>
+  <div id="dropbox-result" class="dropbox-result-slot"></div>
+  {% else %}
   <div class="where">
     {{ icon("shelf", 20) }}
     {% if book.location %}
@@ -16,6 +30,7 @@
     <span class="muted">No location. <a href="/books/{{ book.id }}/edit">Set one</a></span>
     {% endif %}
   </div>
+  {% endif %}
 
   {% if copies %}
   <div class="notice">
@@ -29,6 +44,7 @@
     <dt>Genre</dt><dd>{% if book.genre %}<a href="/?genre={{ book.genre.id }}">{{ book.genre.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</dd>
     {% if book.isbn13 %}<dt>ISBN</dt><dd>{{ book.isbn13 }}</dd>{% endif %}
     {% if book.publisher %}<dt>Publisher</dt><dd>{{ book.publisher }}</dd>{% endif %}
+    {% if book.pages %}<dt>Pages</dt><dd>{{ book.pages }}</dd>{% endif %}
     <dt>Added</dt><dd>{{ book.added_at.strftime("%-d %b %Y") }}{% if book.added_by %} by {{ book.added_by.username }}{% endif %}</dd>
   </dl>
 
@@ -37,10 +53,12 @@
 
   <div class="form-actions">
     <a href="/books/{{ book.id }}/edit" role="button">{{ icon("edit", 18) }} Edit</a>
-    <form method="post" action="/books/{{ book.id }}/delete" class="inline-form" data-confirm="Delete “{{ book.title }}”?">
+    {% if not book.is_ebook or current_user.is_admin %}
+    <form method="post" action="/books/{{ book.id }}/delete" class="inline-form" data-confirm="Delete “{{ book.title }}”{{ ' and its file' if book.is_ebook else '' }}?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="secondary outline">{{ icon("trash", 18) }} Delete</button>
     </form>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

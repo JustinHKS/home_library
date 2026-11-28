@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.errors import UserError
-from app.models import Book, Genre, Location, User
+from app.models import EBOOK, PHYSICAL, Book, Genre, Location, User
 from app.services.isbn import to_isbn13
 
 PER_PAGE = 24
@@ -48,6 +48,7 @@ class BookData:
     cover_url: str | None = None
     subjects: str = ""
     description: str = ""
+    pages: int | None = None
 
 
 def _text(value: str | None, limit: int) -> str:
@@ -67,6 +68,11 @@ def _optional_id(raw: str | None, db: Session, model: type[Genre] | type[Locatio
     if item_id is None or db.get(model, item_id) is None:
         raise UserError("invalid")
     return item_id
+
+
+def _pages(raw: str | None) -> int | None:
+    value = parse_id(raw)
+    return value if value is not None and 10 <= value <= 10_000 else None
 
 
 def parse_book_form(db: Session, form: Mapping[str, str]) -> BookData:
@@ -119,6 +125,7 @@ def parse_book_form(db: Session, form: Mapping[str, str]) -> BookData:
         cover_url=(form.get("cover_url") or "").strip()[:1000] or None,
         subjects=_text(form.get("subjects"), 2000),
         description=(form.get("description") or "").strip()[:5000],
+        pages=_pages(form.get("pages")),
     )
 
 
@@ -137,6 +144,8 @@ def _apply(book: Book, data: BookData) -> None:
         book.subjects = data.subjects
     if data.description:
         book.description = data.description
+    if data.pages:
+        book.pages = data.pages
 
 
 def create_book(db: Session, data: BookData, added_by: User | None) -> Book:
@@ -180,12 +189,13 @@ class Filters:
     q: str = ""
     genre: str = ""  # a genre id, NONE, or "" for all
     location: str = ""  # a location id, NONE, or ""
+    format: str = ""  # "physical", "ebook" or "" for both
     sort: str = "recent"
     page: int = 1
 
     @property
     def active(self) -> bool:
-        return bool(self.q or self.genre or self.location)
+        return bool(self.q or self.genre or self.location or self.format)
 
 
 @dataclass
@@ -221,6 +231,8 @@ def filtered_query(filters: Filters) -> Select[Book]:
             if isbn:
                 conditions.append(Book.isbn13 == isbn)
             query = query.where(or_(*conditions))
+    if filters.format in (PHYSICAL, EBOOK):
+        query = query.where(Book.format == filters.format)
     for column, value in ((Book.genre_id, filters.genre), (Book.location_id, filters.location)):
         if value == NONE:
             query = query.where(column.is_(None))

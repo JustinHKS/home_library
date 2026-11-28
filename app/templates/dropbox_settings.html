@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Dropbox · {{ app_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/more">More</a></li><li>Dropbox</li></ul></nav>
+<h1>Send ebooks to Dropbox</h1>
+
+{% if not enabled %}
+<article>
+  <p>Dropbox isn't set up on this server yet.</p>
+  {% if current_user.is_admin %}
+  <p class="muted"><small>Admin: create a Dropbox app (Scoped access, <strong>Full Dropbox</strong>, scopes
+    <code>files.content.write</code> and <code>account_info.read</code>), add the redirect URI
+    <code>{{ redirect_uri }}</code>, then set <code>DROPBOX_APP_KEY</code> and
+    <code>DROPBOX_APP_SECRET</code> in <code>.env</code>. See docs/DEPLOY.md.</small></p>
+  {% endif %}
+</article>
+{% else %}
+<p class="muted">Link your own Dropbox, then use <strong>Send to my Dropbox</strong> on any ebook. Your
+  e-reader picks it up from the folder below.</p>
+
+{% if current_user.dropbox_token_enc %}
+<article class="dropbox-status connected">
+  <p>{{ icon("check", 20) }} Connected as <strong>{{ current_user.dropbox_account or "your Dropbox" }}</strong></p>
+  <form method="post" action="/account/dropbox/disconnect" data-confirm="Disconnect Dropbox?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="secondary outline">Disconnect</button>
+  </form>
+</article>
+{% else %}
+<a role="button" href="/dropbox/connect" class="connect-dropbox">Connect Dropbox</a>
+<p class="muted"><small>You'll sign in on dropbox.com and approve access. The app can only add files;
+  it can't read or delete anything in your Dropbox.</small></p>
+{% endif %}
+
+<form method="post" action="/account/dropbox/folder" class="folder-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Folder your e-reader syncs from
+    <input name="folder" value="{{ folder }}" required autocapitalize="none" autocomplete="off">
+  </label>
+  <small class="muted">Examples: Kobo <code>/Apps/Rakuten Kobo</code>, KOReader: any folder you chose.</small>
+  <button type="submit" class="secondary">Save folder</button>
+</form>
+{% endif %}
+{% endblock %}
