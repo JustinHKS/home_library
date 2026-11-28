@@ -166,8 +166,8 @@ async def verify_csrf(request: Request) -> None:
 class LoginRateLimiter:
     """Allow at most `max_attempts` login attempts per username within `window_seconds`.
 
-    Keyed by username, not IP: behind Docker and Tailscale every request arrives from the same
-    proxy address, so an IP key would let one person's typos lock out the whole household.
+    Keyed by username, not IP: behind Docker and the Cloudflare tunnel every request arrives
+    from the same proxy address, so an IP key would let one person's typos lock out everyone.
 
     An attempt is counted *before* the password is checked (`try_acquire`), under a lock, so
     parallel requests can't sneak extra guesses in. A successful login clears that username.

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     google_books_api_key: str | None = None
     log_level: str = "INFO"
     session_max_age_days: PositiveInt = 30
-    # Base for links the app hands out (invites), e.g. https://library-pi.tailnet-name.ts.net
+    # Base for links the app hands out (invites), e.g. https://books.yourdomain.com
     # If unset, the address the admin is browsing on is used.
     public_base_url: str | None = None
 

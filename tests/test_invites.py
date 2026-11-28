@@ -94,8 +94,8 @@ def test_admin_creates_link(auth_client: TestClient) -> None:
 
 
 def test_link_uses_public_base_url(auth_client: TestClient, app: object) -> None:
-    auth_client.app.state.settings.public_base_url = "https://library.example.ts.net/"  # type: ignore[attr-defined]
-    assert _create_link(auth_client).startswith("https://library.example.ts.net/invite/")
+    auth_client.app.state.settings.public_base_url = "https://books.example.com/"  # type: ignore[attr-defined]
+    assert _create_link(auth_client).startswith("https://books.example.com/invite/")
 
 
 def test_member_cannot_manage_invites(client: TestClient, member: User) -> None:

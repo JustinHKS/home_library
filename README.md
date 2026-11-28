@@ -1,7 +1,7 @@
 # Home Library
 
 A self-hosted catalog for physical books. Scan ISBN barcodes with your phone, organise books by
-genre and shelf, and reach it from anywhere over Tailscale. Built with FastAPI, SQLite, Jinja and
+genre and shelf, and reach it from any browser through a Cloudflare Tunnel. Built with FastAPI, SQLite, Jinja and
 htmx, and runs in Docker on a Raspberry Pi.
 
 > **Status:** early development (milestone 1 of 11 done).
