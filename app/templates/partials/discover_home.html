@@ -22,17 +22,16 @@
 {% if recent %}
 <section class="shelf-row">
   <div class="shelf-head"><h2>New on your shelves</h2><a href="/library" class="see-all">See all</a></div>
-  <ul class="covers-scroll">
-    {% for it in recent %}
-    <li>
-      <a href="/books/{{ it.ref_id }}" class="cover-tile">
-        <span class="tile-cover">{% if it.cover_url %}<img src="{{ it.cover_url }}" alt="" loading="lazy">{% else %}<span class="cover-placeholder h{{ it.ref_id % 6 }}"><span class="t">{{ it.title }}</span></span>{% endif %}</span>
-        <span class="tile-title">{{ it.title }}</span>
-        <span class="tile-meta">{{ it.location or "No location" }}</span>
-      </a>
-    </li>
-    {% endfor %}
-  </ul>
+  {# The newest books as spines on a shelf; each spine opens its book. #}
+  <div class="shelf recent-shelf">
+    <div class="spines">
+      {% for it in recent %}
+      <a href="/books/{{ it.ref_id }}" class="spine c{{ it.ref_id % 8 }} w{{ (it.ref_id * 3) % 4 }} h{{ (it.ref_id * 7) % 5 }}"
+         aria-label="{{ it.title }}, {{ it.location or 'no location' }}" title="{{ it.title }}">{{ it.title }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="shelf-caption">The {{ recent|length }} most recent · tap a spine to open it</p>
 </section>
 {% endif %}
 

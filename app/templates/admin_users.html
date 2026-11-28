@@ -9,6 +9,7 @@
 <ul class="user-list">
   {% for user, count in users %}
   <li>
+    <span class="avatar{{ '' if user.is_admin else ' member' }}" aria-hidden="true">{{ user.username[:1] }}</span>
     <span class="who">
       <strong>{{ user.username }}</strong>{% if user.id == current_user.id %} <small class="muted">(you)</small>{% endif %}
       <small class="muted">{{ "Admin" if user.is_admin else "Member" }} · joined {{ user.created_at.strftime("%-d %b %Y") }} · {{ count }} book{{ '' if count == 1 else 's' }} added</small>

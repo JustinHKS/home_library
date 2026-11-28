@@ -21,3 +21,13 @@
 {% macro invalid(errors, name) -%}
 {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
 {%- endmacro %}
+
+{# A decorative row of spines on a shelf (sign-in, errors). `gap` leaves one dashed empty slot. #}
+{% macro deco_shelf(count=8, gap=none) -%}
+<div class="shelf" aria-hidden="true"><div class="spines">
+  {%- for i in range(count) -%}
+  {%- if gap is not none and i == gap -%}<span class="spine empty w2 h2"></span>
+  {%- else -%}<span class="spine c{{ (i * 3) % 8 }} w{{ (i * 5) % 4 }} h{{ (i * 2 + 1) % 5 }}"></span>{%- endif -%}
+  {%- endfor -%}
+</div></div>
+{%- endmacro %}

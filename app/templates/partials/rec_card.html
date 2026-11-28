@@ -18,8 +18,8 @@
       {% if it.owned %}
         <span class="rec-where">{{ icon("ebook" if it.location == "eBook" else "shelf", 14) }} {{ it.location or "No location" }}</span>
       {% else %}
+        <a href="{{ '/books/new?lookup=1&isbn=%s' % it.isbn13 if it.isbn13 else '/books/new?title=%s' % (it.title|urlencode) }}" class="rec-link add">+ Add</a>
         {% if it.ol_key %}<a href="{{ ol_url }}" target="_blank" rel="noopener noreferrer" class="rec-link">Open Library ↗</a>{% endif %}
-        <a href="{{ '/books/new?lookup=1&isbn=%s' % it.isbn13 if it.isbn13 else '/books/new?title=%s' % (it.title|urlencode) }}" class="rec-link">+ Add</a>
       {% endif %}
     </div>
   </div>

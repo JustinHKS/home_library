@@ -1,25 +1,42 @@
 {% extends "base.html" %}
 {% from "icons.html" import icon %}
 {% block title %}More · {{ app_name }}{% endblock %}
+{% macro item(href, icon_name, label) -%}
+<li><a href="{{ href }}"><span class="menu-icon">{{ icon(icon_name, 18) }}</span><span>{{ label }}</span>{{ icon("chevron-right", 18) }}</a></li>
+{%- endmacro %}
 {% block content %}
 <h1>More</h1>
-<ul class="menu-list">
-  <li><a href="/genres">{{ icon("tag") }}<span>Genres</span>{{ icon("chevron-right", 18) }}</a></li>
-  <li><a href="/locations">{{ icon("shelf") }}<span>Shelves</span>{{ icon("chevron-right", 18) }}</a></li>
-  <li><a href="/account/dropbox">{{ icon("cloud") }}<span>Send ebooks to Dropbox</span>{{ icon("chevron-right", 18) }}</a></li>
-  {% if current_user.is_admin %}
-  <li><a href="/ebooks/upload">{{ icon("ebook") }}<span>Upload ebooks</span>{{ icon("chevron-right", 18) }}</a></li>
-  {% endif %}
-  <li><a href="/export.csv">{{ icon("download") }}<span>Export to CSV</span>{{ icon("chevron-right", 18) }}</a></li>
-  {% if current_user.is_admin %}
-  <li><a href="/admin/invites">{{ icon("user-plus") }}<span>Invite people</span>{{ icon("chevron-right", 18) }}</a></li>
-  <li><a href="/admin/users">{{ icon("user-plus") }}<span>Users</span>{{ icon("chevron-right", 18) }}</a></li>
-  {% endif %}
+<div class="profile-card">
+  <span class="avatar{{ '' if current_user.is_admin else ' member' }}" aria-hidden="true">{{ current_user.username[:1] }}</span>
+  <div>
+    <strong>{{ current_user.username }}</strong>
+    <small>Signed in{% if current_user.is_admin %} · admin{% endif %}</small>
+  </div>
+</div>
+
+<h2 class="section-label">Your library</h2>
+<ul class="menu-list list-card">
+  {{ item("/locations", "shelf", "Shelves") }}
+  {{ item("/genres", "tag", "Genres") }}
+  {{ item("/export.csv", "download", "Export to CSV") }}
 </ul>
+
+<h2 class="section-label">eBooks</h2>
+<ul class="menu-list list-card">
+  {{ item("/account/dropbox", "cloud", "Send ebooks to Dropbox") }}
+  {% if current_user.is_admin %}{{ item("/ebooks/upload", "ebook", "Upload ebooks") }}{% endif %}
+</ul>
+
+{% if current_user.is_admin %}
+<h2 class="section-label">People</h2>
+<ul class="menu-list list-card">
+  {{ item("/admin/invites", "user-plus", "Invite people") }}
+  {{ item("/admin/users", "user-plus", "Users") }}
+</ul>
+{% endif %}
 
 <form method="post" action="/logout" class="signout">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <p class="muted">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} (admin){% endif %}</p>
-  <button type="submit" class="secondary outline">{{ icon("logout", 18) }} Sign out</button>
+  <button type="submit" class="secondary">{{ icon("logout", 18) }} Sign out</button>
 </form>
 {% endblock %}

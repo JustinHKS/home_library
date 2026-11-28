@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "macros.html" import deco_shelf %}
 {% block title %}Join · {{ app_name }}{% endblock %}
 {% block content %}
+<div class="login-hero">
+  {{ deco_shelf(8) }}
+  <p class="eyebrow">You're invited</p>
+  <span class="wordmark">Join {{ app_name }}</span>
+  <p>Browse every book in the house, add new ones by scanning, and get ideas for what to read next.</p>
+</div>
 <article class="login-card">
-  <h1>Join {{ app_name }}</h1>
-  <p class="muted">You've been invited. Choose a username and password.</p>
+  <h1>Choose a username and password</h1>
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/invite/{{ token }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -21,4 +27,5 @@
     <button type="submit">Create account</button>
   </form>
 </article>
+<p class="login-foot">This link works once.</p>
 {% endblock %}

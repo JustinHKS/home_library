@@ -4,7 +4,7 @@
 <h1>Shelves</h1>
 
 <details {% if error or not rooms %}open{% endif %} class="add-panel">
-  <summary role="button" class="secondary outline">Add a location</summary>
+  <summary role="button">+ Add a location</summary>
   <form method="post" action="/locations">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
@@ -23,29 +23,36 @@
 </details>
 
 {% if rooms %}
-  {% for room, locs in rooms %}
-  <section class="room">
+{% for room, locs in rooms %}
+{% set ns = namespace(total=0) %}{% for loc in locs %}{% set ns.total = ns.total + counts.get(loc.id, 0) %}{% endfor %}
+<section class="room">
+  <div class="room-head">
     <h2>{{ room }}</h2>
-    <ul class="location-list">
-      {% for loc in locs %}
-      <li>
-        <a href="/library?location={{ loc.id }}" class="location-name">
-          {{ [loc.bookcase, loc.shelf]|select|join(" > ") or "Whole room" }}
-          <small class="muted">{{ counts.get(loc.id, 0) }} book{{ '' if counts.get(loc.id, 0) == 1 else 's' }}</small>
-        </a>
-        <span class="row-actions">
-          <a href="/locations/{{ loc.id }}/edit">Edit</a>
-          <form method="post" action="/locations/{{ loc.id }}/delete" class="inline-form"
-                data-confirm="Delete {{ loc.label }}? Its books are kept, without a location.">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="link-button">Delete</button>
-          </form>
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endfor %}
+    <small>{{ ns.total }} book{{ '' if ns.total == 1 else 's' }}</small>
+  </div>
+  <ul class="location-list list-card">
+    {% for loc in locs %}
+    {% set n = counts.get(loc.id, 0) %}
+    <li>
+      <a href="/library?location={{ loc.id }}" class="location-name">
+        <span class="name-row">{{ [loc.bookcase, loc.shelf]|select|join(" > ") or "Whole room" }}
+          <small>{{ n }} book{{ '' if n == 1 else 's' }}</small></span>
+        {# A strip of spines that grows with the shelf's book count (capped). #}
+        <span class="fill-strip" aria-hidden="true">{% for i in range([n, 48]|min) %}<span class="c{{ (i * 5 + loc.id) % 8 }} h{{ (i * 7 + loc.id) % 5 }}"></span>{% endfor %}</span>
+      </a>
+      <span class="row-actions">
+        <a href="/locations/{{ loc.id }}/edit">Edit</a>
+        <form method="post" action="/locations/{{ loc.id }}/delete" class="inline-form"
+              data-confirm="Delete {{ loc.label }}? Its books are kept, without a location.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="link-button danger">Delete</button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
 {% else %}
   <p class="muted">No locations yet. Add the rooms, bookcases and shelves your books live on.</p>
 {% endif %}

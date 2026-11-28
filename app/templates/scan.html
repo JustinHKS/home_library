@@ -3,11 +3,16 @@
 {% block title %}Scan · {{ app_name }}{% endblock %}
 {% block content %}
 <div class="scan-shelf">
-  <label for="shelf">{{ icon("shelf", 18) }} Adding to</label>
-  <select id="shelf" name="location_id" hx-post="/scan/shelf" hx-trigger="change" hx-swap="none">
-    <option value="">No location</option>
-    {% for loc in locations %}<option value="{{ loc.id }}" {% if current and current.id == loc.id %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
-  </select>
+  <div class="scan-shelf-box">
+    {{ icon("shelf", 22) }}
+    <span class="scan-shelf-field">
+      <label for="shelf">Adding to</label>
+      <select id="shelf" name="location_id" hx-post="/scan/shelf" hx-trigger="change" hx-swap="none">
+        <option value="">No location</option>
+        {% for loc in locations %}<option value="{{ loc.id }}" {% if current and current.id == loc.id %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
+      </select>
+    </span>
+  </div>
   {% if not locations %}<small class="muted"><a href="/locations">Add your shelves</a> to scan a whole shelf in a row.</small>{% endif %}
 </div>
 

@@ -2,8 +2,9 @@
 <h2>Added recently</h2>
 <ul class="recent-list">
   {% for b in recent %}
-  <li><a href="/books/{{ b.id }}">{{ b.title }}</a>
-    <small class="muted">{{ b.location.label if b.location else "No location" }}</small></li>
+  <li><span class="mini-spine cover-placeholder h{{ b.id % 6 }}" aria-hidden="true"></span>
+    <span class="recent-text"><a href="/books/{{ b.id }}">{{ b.title }}</a>
+    <small class="muted">{{ b.location.label if b.location else "No location" }}</small></span></li>
   {% endfor %}
 </ul>
 {% endif %}

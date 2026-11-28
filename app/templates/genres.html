@@ -14,7 +14,7 @@
 {% endif %}
 
 <details {% if error %}open{% endif %} class="add-panel">
-  <summary role="button" class="secondary outline">Add a genre</summary>
+  <summary role="button">+ Add a genre</summary>
   <form method="post" action="/genres">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
@@ -27,22 +27,22 @@
 </details>
 
 {% if genres %}
-<ul class="location-list">
+<p class="muted"><small>Keywords decide which genre is suggested when you scan a book.</small></p>
+<ul class="genre-list">
   {% for genre in genres %}
+  {% set n = counts.get(genre.id, 0) %}
   <li>
-    <a href="/library?genre={{ genre.id }}" class="location-name">
-      {{ genre.name }}
-      <small class="muted">{{ counts.get(genre.id, 0) }} book{{ '' if counts.get(genre.id, 0) == 1 else 's' }}</small>
-    </a>
+    <a href="/library?genre={{ genre.id }}" class="genre-name">{{ genre.name }}</a>
+    <span class="genre-count">{{ n }} book{{ '' if n == 1 else 's' }}</span>
+    {% if genre.keywords %}<small class="keywords">{{ genre.keywords }}</small>{% endif %}
     <span class="row-actions">
       <a href="/genres/{{ genre.id }}/edit">Edit</a>
       <form method="post" action="/genres/{{ genre.id }}/delete" class="inline-form"
             data-confirm="Delete {{ genre.name }}? Its books are kept, without a genre.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="link-button">Delete</button>
+        <button type="submit" class="link-button danger">Delete</button>
       </form>
     </span>
-    {% if genre.keywords %}<small class="keywords muted">{{ genre.keywords }}</small>{% endif %}
   </li>
   {% endfor %}
 </ul>

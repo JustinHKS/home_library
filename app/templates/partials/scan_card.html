@@ -13,6 +13,7 @@
     <span class="scan-cover cover-placeholder h0"><span class="t">{{ found.title }}</span></span>
     {% endif %}
     <div>
+      <p class="eyebrow">Found it</p>
       <h2>{{ found.title }}</h2>
       <p class="muted">{{ found.authors|join(", ") or "Unknown author" }}{% if found.year %} · {{ found.year }}{% endif %}</p>
       <p class="where-line">{{ icon("shelf", 16) }} {{ current.label if current else "No location" }}</p>
@@ -41,7 +42,7 @@
   </fieldset>
 
   <div class="scan-actions">
-    <button type="submit" class="scan-save">{{ icon("check", 20) }} Save</button>
+    <button type="submit" class="scan-save">{{ icon("check", 20) }} Save to shelf</button>
     <a role="button" class="secondary outline" href="/books/new?lookup=1&amp;isbn={{ found.isbn13 }}">Edit details</a>
     <button type="button" class="secondary outline" data-scan-skip>Skip</button>
   </div>
@@ -50,7 +51,8 @@
 
 {% elif state == "saved" %}
 <div class="scan-card scan-saved" role="status">
-  <p>{{ icon("check", 22) }} Added <a href="/books/{{ book.id }}">“{{ book.title }}”</a>{% if book.location %} to {{ book.location.label }}{% endif %}.</p>
+  <span class="saved-check">{{ icon("check", 28) }}</span>
+  <p class="saved-line">Added <a href="/books/{{ book.id }}">{{ book.title }}</a>{% if book.location %}<br>to {{ book.location.label }}{% endif %}.</p>
   <p class="muted">Ready for the next book.</p>
 </div>
 <section id="scan-recent" class="scan-recent" hx-swap-oob="true">

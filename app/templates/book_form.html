@@ -3,23 +3,26 @@
 {% from "icons.html" import icon %}
 {% block title %}{{ "Edit book" if book else "Add a book" }} · {{ app_name }}{% endblock %}
 {% block content %}
-<h1>{{ "Edit book" if book else "Add a book" }}</h1>
-{% if not book and current_user.is_admin %}<p class="muted"><a href="/ebooks/upload">{{ icon("ebook", 16) }} Upload ebooks (EPUB) instead</a></p>{% endif %}
+<div class="page-head">
+  <h1>{{ "Edit book" if book else "Add a book" }}</h1>
+  {% if not book and current_user.is_admin %}<a class="upload-link" href="/ebooks/upload">{{ icon("ebook", 16) }} Upload ebooks</a>{% endif %}
+</div>
 
 {% if not book %}
 <form method="get" action="/books/new" class="lookup-form">
   <input type="hidden" name="lookup" value="1">
-  <label for="lookup-isbn">Look up by ISBN <small class="muted">fills in the details for you</small></label>
+  <label for="lookup-isbn">Look up by ISBN <small>· fills in everything for you</small></label>
   <div class="search-row">
     <input id="lookup-isbn" name="isbn" value="{{ form.isbn or '' }}" inputmode="numeric"
            placeholder="978…" autocomplete="off" enterkeyhint="search">
-    <button type="submit" class="secondary">Look up</button>
+    <button type="submit">Look up</button>
   </div>
   {% if lookup_status %}
   <p class="flash flash-{{ 'success' if lookup_status[0] == 'found' else ('error' if lookup_status[0] == 'error' else 'info') }}" role="status">{{ lookup_status[1] }}</p>
   {% endif %}
-  <p class="muted lookup-hint">Or <a href="/scan">scan the barcode</a>{% if lookup_status %}{% else %}, or fill in the form below{% endif %}.</p>
+  <p class="lookup-hint">{{ icon("scan", 16) }} Or <a href="/scan">scan the barcode</a>.</p>
 </form>
+<p class="or-divider">or type it in</p>
 {% endif %}
 
 <form method="post" action="{{ '/books/%d' % book.id if book else '/books' }}" enctype="multipart/form-data" novalidate>
@@ -114,7 +117,7 @@
     <a href="/books/{{ book.id }}" role="button" class="secondary outline">Cancel</a>
     <button type="submit">Save</button>
     {% else %}
-    <button type="submit" name="next" value="add-another" class="secondary">Save &amp; next</button>
+    <button type="submit" name="next" value="add-another" class="secondary">Save and next</button>
     <button type="submit">Save</button>
     {% endif %}
   </div>

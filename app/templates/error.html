@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "macros.html" import deco_shelf %}
 {% block title %}{{ heading }} · {{ app_name }}{% endblock %}
 {% block content %}
 <section class="empty-state error-page">
+  {{ deco_shelf(5, gap=2) }}
   <p class="error-code">{{ status_code }}</p>
   <h1>{{ heading }}</h1>
   <p>{{ message }}</p>

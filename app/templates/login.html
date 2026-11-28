@@ -1,8 +1,13 @@
 {% extends "base.html" %}
+{% from "macros.html" import deco_shelf %}
 {% block title %}Sign in · {{ app_name }}{% endblock %}
 {% block content %}
+<div class="login-hero">
+  {{ deco_shelf(8) }}
+  <span class="wordmark">{{ app_name }}</span>
+  <p>Every book in the house, one search away.</p>
+</div>
 <article class="login-card">
-  <img src="{{ url_for('static', path='icons/icon.svg') }}" alt="" class="login-icon" width="56" height="56">
   <h1>Sign in</h1>
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/login">
@@ -18,4 +23,5 @@
     <button type="submit">Sign in</button>
   </form>
 </article>
+<p class="login-foot">No account? Ask whoever runs this library for an invite link.</p>
 {% endblock %}

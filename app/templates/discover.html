@@ -13,7 +13,7 @@
   </form>
   <div class="chips suggestion-chips" aria-label="Suggestions">
     <button type="button" class="chip chip-accent" hx-get="/discover/surprise" hx-target="#discover-results"
-            hx-indicator="#discover-results">✨ Surprise me</button>
+            hx-indicator="#discover-results">{{ icon("sparkle", 16) }} Surprise me</button>
     {% for s in suggestions %}
     <a class="chip" href="/?q={{ s|urlencode }}" hx-get="/?q={{ s|urlencode }}" hx-target="#discover-results" hx-push-url="true">{{ s }}</a>
     {% endfor %}

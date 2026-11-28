@@ -10,8 +10,11 @@
 
   {% if book.is_ebook %}
   <div class="where ebook-box">
-    {{ icon("ebook", 20) }}
-    <span>eBook · {{ book.ebook_extension|upper }}{% if book.ebook_size %} · {{ (book.ebook_size / 1048576)|round(1) }} MB{% endif %}</span>
+    {{ icon("ebook", 22) }}
+    <span class="where-text">
+      <strong>{{ book.ebook_extension|upper }} file</strong>
+      <small class="muted">eBook{% if book.ebook_size %} · {{ (book.ebook_size / 1048576)|round(1) }} MB{% endif %} · no shelf needed</small>
+    </span>
   </div>
   <div class="ebook-actions">
     <a role="button" href="/books/{{ book.id }}/download" download>{{ icon("download", 18) }} Download</a>
@@ -22,19 +25,23 @@
   </div>
   <div id="dropbox-result" class="dropbox-result-slot"></div>
   {% else %}
+  {% if book.location %}
+  <a class="where" href="/library?location={{ book.location.id }}">
+    {{ icon("shelf", 22) }}
+    <span class="where-text"><small>Find it on</small><strong>{{ book.location.label }}</strong></span>
+    {{ icon("chevron-right", 18) }}
+  </a>
+  {% else %}
   <div class="where">
-    {{ icon("shelf", 20) }}
-    {% if book.location %}
-    <a href="/library?location={{ book.location.id }}">{{ book.location.label }}</a>
-    {% else %}
-    <span class="muted">No location. <a href="/books/{{ book.id }}/edit">Set one</a></span>
-    {% endif %}
+    {{ icon("shelf", 22) }}
+    <span class="where-text"><small>Find it on</small><span class="muted">No shelf yet. <a href="/books/{{ book.id }}/edit">Set one</a></span></span>
   </div>
+  {% endif %}
   {% endif %}
 
   {% if copies %}
   <div class="notice">
-    {{ icon("alert", 20) }}
+    {{ icon("library", 20) }}
     <p>{{ copies|length }} other cop{{ 'y' if copies|length == 1 else 'ies' }}:
       {% for c in copies %}<a href="/books/{{ c.id }}">{{ c.location.label if c.location else "no location" }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
   </div>
@@ -56,11 +63,11 @@
   </div>
 
   <div class="form-actions">
-    <a href="/books/{{ book.id }}/edit" role="button">{{ icon("edit", 18) }} Edit</a>
+    <a href="/books/{{ book.id }}/edit" role="button"{% if book.is_ebook %} class="secondary"{% endif %}>{{ icon("edit", 18) }} Edit details</a>
     {% if not book.is_ebook or current_user.is_admin %}
     <form method="post" action="/books/{{ book.id }}/delete" class="inline-form" data-confirm="Delete “{{ book.title }}”{{ ' and its file' if book.is_ebook else '' }}?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="secondary outline">{{ icon("trash", 18) }} Delete</button>
+      <button type="submit" class="secondary danger">{{ icon("trash", 18) }} Delete</button>
     </form>
     {% endif %}
   </div>

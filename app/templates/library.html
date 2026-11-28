@@ -1,19 +1,25 @@
 {% extends "base.html" %}
+{% from "macros.html" import deco_shelf %}
 {% from "icons.html" import icon %}
 {% block title %}Library · {{ app_name }}{% endblock %}
 {% block content %}
 {% if total_books == 0 %}
 <section class="empty-state">
+  <div class="login-hero">{{ deco_shelf(2) }}</div>
   <h1>Your library is empty</h1>
-  <p>Scan a barcode or add a book by hand to get started.</p>
+  <p>Scan the barcode on the back of a book, or add one by hand.</p>
   <div class="actions">
     <a href="/scan" role="button">{{ icon("scan", 20) }} Scan a book</a>
-    <a href="/books/new" role="button" class="secondary outline">Add manually</a>
+    <a href="/books/new" role="button" class="secondary">Add by hand</a>
     <a href="/locations" class="muted">First, set up your shelves →</a>
   </div>
 </section>
 {% else %}
 <div class="library-toolbar">
+  <div class="page-head">
+    <h1>Library</h1>
+    <span class="count">{{ total_books }} book{{ '' if total_books == 1 else 's' }}</span>
+  </div>
   <form id="filters" method="get" action="/library" aria-label="Search and filter books"
         hx-get="/library" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
         hx-trigger="submit, input changed delay:300ms from:#q, change from:select">
@@ -26,7 +32,12 @@
         {{ icon("filter", 20) }}{% if filters.genre or filters.location or filters.format or filters.sort != 'recent' %}<span class="dot"></span>{% endif %}
       </button>
     </div>
-    <div id="filter-panel" class="filter-panel" hidden>
+    <div id="filter-panel" class="filter-panel" role="dialog" aria-label="Filter and sort" hidden>
+      <span class="sheet-handle" aria-hidden="true"></span>
+      <div class="sheet-head">
+        <h2>Filter and sort</h2>
+        <button type="button" data-toggle="#filter-panel">Done</button>
+      </div>
       <label>Genre
         <select name="genre">
           <option value="">All genres</option>
@@ -57,6 +68,7 @@
       </label>
       <noscript><button type="submit">Apply</button></noscript>
     </div>
+    <button type="button" class="sheet-backdrop" data-toggle="#filter-panel" aria-label="Close filters" tabindex="-1"></button>
   </form>
 </div>
 

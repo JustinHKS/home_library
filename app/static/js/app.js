@@ -38,7 +38,12 @@ document.addEventListener("click", (event) => {
   const panel = document.querySelector(button.dataset.toggle);
   if (!panel) return;
   panel.hidden = !panel.hidden;
-  button.setAttribute("aria-expanded", String(!panel.hidden));
+  // Several controls can toggle one panel (the filter button, the sheet's Done button and its
+  // backdrop), so keep every opener's aria-expanded in step.
+  document.querySelectorAll(`[aria-controls="${panel.id}"]`).forEach((opener) => {
+    opener.setAttribute("aria-expanded", String(!panel.hidden));
+  });
+  if (!panel.hidden) panel.querySelector("select, input, button")?.focus({ preventScroll: true });
 });
 
 // htmx only swaps 2xx responses by default. Our partials use 400/409/422 for "fix this and
