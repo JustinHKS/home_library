@@ -369,3 +369,7 @@ img.scan-cover { padding: 0; background: var(--hairline); }
   background: var(--pico-background-color); box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
 }
 @media (min-width: 768px) { .toast { left: auto; right: 1.5rem; bottom: 1.5rem; max-width: 24rem; } }
+
+/* htmx indicator styles (htmx's own injected <style> is disabled for the CSP). */
+.htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }

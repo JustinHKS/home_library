@@ -1,0 +1,102 @@
+# Deploying to a Raspberry Pi
+
+Home Library runs on a Raspberry Pi (arm64) in Docker and is published to the internet through a
+**Cloudflare Tunnel**: no router ports are opened and your home IP stays private.
+
+```
+phone ──https──▶ Cloudflare ◀──outbound tunnel── cloudflared ──▶ app (FastAPI) ──▶ data/ (SQLite, covers)
+                                                 └──────────── Raspberry Pi (Docker) ────────────┘
+```
+
+GitHub Actions builds the image for `linux/arm64` and publishes it to
+`ghcr.io/justinhks/home-library`, so the Pi only downloads it; nothing is compiled on the Pi.
+
+## 1. Prepare the Pi (once)
+
+- 64-bit Raspberry Pi OS (check: `uname -m` prints `aarch64`).
+- Docker with the compose plugin: `curl -fsSL https://get.docker.com | sh`, then
+  `sudo usermod -aG docker $USER` and log out and back in.
+- SSH access from your laptop with a key, e.g. in `~/.ssh/config`:
+
+  ```
+  Host raspberrypi.local
+    User <you>
+    IdentityFile ~/.ssh/raspberrypi_ed25519
+  ```
+
+## 2. Create the Cloudflare tunnel (once)
+
+1. Your domain must be on Cloudflare (buying it through Cloudflare Registrar does this).
+2. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name it `home-library`.
+3. Copy the token from the install command (the long value after `--token`). It's a secret;
+   it only goes into the Pi's `.env`.
+4. Add a **public hostname**: subdomain `books`, your domain, service type **HTTP**, URL
+   **`app:8000`** (`app` is the container name on the Docker network).
+
+## 3. Deploy
+
+From the repo on your laptop:
+
+```bash
+PI_HOST=raspberrypi.local deploy/deploy.sh
+```
+
+The first run creates `~/home-library/.env` on the Pi with a generated `SECRET_KEY` and stops.
+Fill in the rest:
+
+```bash
+ssh raspberrypi.local 'nano ~/home-library/.env'
+# PUBLIC_BASE_URL=https://books.yourdomain.com
+# CLOUDFLARE_TUNNEL_TOKEN=<token from step 2>
+# GOOGLE_BOOKS_API_KEY=<optional, recommended>
+```
+
+Run `deploy/deploy.sh` again. It pulls the image, starts `app` and `cloudflared`, and waits for
+the health check. Then create your admin account and the starter genres:
+
+```bash
+ssh -t raspberrypi.local 'cd ~/home-library && docker compose -f docker-compose.prod.yml exec app python -m app.cli create-user <name>'
+ssh raspberrypi.local 'cd ~/home-library && docker compose -f docker-compose.prod.yml exec -T app python -m app.cli seed-genres'
+```
+
+Open `https://books.yourdomain.com`, sign in, and invite everyone else from **More → Invite people**.
+
+**Updating** later: push to `main`, wait for CI to go green, run `deploy/deploy.sh`. Database
+migrations run automatically when the container starts.
+
+## 4. Backups
+
+`scripts/backup.sh` takes a consistent SQLite snapshot (SQLite's backup API, safe while the
+app is running) plus a tarball of the covers into `~/home-library/data/backups/`, keeping 14.
+Schedule it nightly on the Pi with `crontab -e`:
+
+```
+0 3 * * * $HOME/home-library/scripts/backup.sh >> $HOME/home-library/backup.log 2>&1
+```
+
+Backups on the same SD card don't survive a dead card, so copy them off the Pi too: set
+`BACKUP_RSYNC_TARGET=user@nas:/backups/home-library` in the crontab line, or pull them to
+your laptop now and then with
+`rsync -a raspberrypi.local:home-library/data/backups/ ~/library-backups/`.
+
+### Restore
+
+```bash
+cd ~/home-library
+docker compose -f docker-compose.prod.yml stop app
+cp data/backups/library-<stamp>.db data/library.db
+rm -f data/library.db-wal data/library.db-shm
+tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/
+docker compose -f docker-compose.prod.yml start app
+```
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| App won't start, logs mention `SECRET_KEY` or `PUBLIC_BASE_URL` | Production refuses placeholder secrets and needs an `https://` public URL in `.env`. |
+| Cloudflare shows error 1033 | `cloudflared` isn't connected: `docker compose -f docker-compose.prod.yml logs cloudflared` (usually a wrong token). |
+| Cloudflare shows 502 | The tunnel's public hostname must point to `http://app:8000`, and the app must be healthy. |
+| `deploy.sh`: "Could not resolve hostname" | Use the Pi's IP: `PI_HOST=192.168.x.y deploy/deploy.sh`. |
+| `docker compose pull` is denied | The GHCR package is private: GitHub → Packages → home-library → Package settings → Change visibility → Public. |
+| Camera doesn't start | It needs HTTPS: use the `https://books…` address, not `localhost:8000` on the Pi. |

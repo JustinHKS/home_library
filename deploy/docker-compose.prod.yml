@@ -1,0 +1,41 @@
+# Production on the Raspberry Pi. Copied to ~/home-library/docker-compose.prod.yml by
+# deploy/deploy.sh; secrets live in ~/home-library/.env (never in git).
+#
+#   docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
+#
+# Visitors reach the app only through the Cloudflare tunnel: cloudflared makes an outbound
+# connection to Cloudflare, so no router ports are opened and the home IP stays hidden.
+name: home-library
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" } # don't fill the SD card with logs
+
+services:
+  app:
+    image: ghcr.io/justinhks/home-library:${APP_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HTTPS_ONLY: "true"
+      TRUST_PROXY_HEADERS: "true"
+      # cloudflared reaches the app over the private Docker network; trust its
+      # X-Forwarded-Proto/For so URLs are built as https://.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - ./data:/app/data
+    # Only reachable from the Pi itself (for `curl localhost:8000/healthz` while debugging).
+    ports:
+      - "127.0.0.1:8000:8000"
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging

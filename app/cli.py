@@ -6,6 +6,7 @@ python -m app.cli list-users
 python -m app.cli delete-user alice
 python -m app.cli seed-genres
 python -m app.cli fetch-covers   # retry covers that failed to download
+python -m app.cli backup [--keep 14]
 """
 
 import argparse
@@ -21,6 +22,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.errors import UserError
 from app.models import Book, User
+from app.services.backup import create_backup
 from app.services.covers import cache_cover
 from app.services.genres import seed_default_genres
 from app.services.lookup import make_client
@@ -79,11 +81,21 @@ def main(
     sub.add_parser("list-users")
     sub.add_parser("seed-genres")
     sub.add_parser("fetch-covers")
+    backup = sub.add_parser("backup")
+    backup.add_argument("--keep", type=int, default=14, help="how many backups to keep")
     args = parser.parse_args(argv)
 
     settings = get_settings()
     if session_factory is None:
         session_factory = make_sessionmaker(make_engine(settings))
+    if args.command == "backup":
+        result = create_backup(settings.data_dir, keep=args.keep)
+        print(
+            f"Backed up to {result.database}" + (f" and {result.covers}" if result.covers else "")
+        )
+        if result.removed:
+            print(f"Removed {len(result.removed)} old backup files.")
+        return 0
     if args.command == "fetch-covers":
         ok, failed = asyncio.run(fetch_missing_covers(session_factory, settings))
         print(f"Downloaded {ok} covers; {failed} failed.")

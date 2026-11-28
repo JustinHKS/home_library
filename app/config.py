@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Base for links the app hands out (invites), e.g. https://books.yourdomain.com
     # If unset, the address the admin is browsing on is used.
     public_base_url: str | None = None
+    # Trust Cloudflare's CF-Connecting-IP header for the visitor's IP (production behind the
+    # tunnel only; the app port must not be reachable any other way).
+    trust_proxy_headers: bool = False
 
     @property
     def database_url(self) -> str:

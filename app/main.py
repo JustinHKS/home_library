@@ -15,6 +15,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.error_pages import register_error_handlers
 from app.routers import auth, books, export, genres, invites, locations, pages, scan
+from app.security import add_security_headers
 from app.services.lookup import make_client
 from app.templating import templates
 
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.login_limiter = LoginRateLimiter()
+    app.state.ip_login_limiter = LoginRateLimiter(max_attempts=20)
     templates.env.globals["app_name"] = settings.app_name
 
     app.add_middleware(
@@ -61,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return RedirectResponse(login_url, status_code=status.HTTP_303_SEE_OTHER)
 
     register_error_handlers(app)
+    add_security_headers(app, settings)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/healthz")

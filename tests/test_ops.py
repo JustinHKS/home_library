@@ -1,0 +1,106 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.main import create_app
+from app.models import Book, User
+from app.services.backup import create_backup, list_backups
+from tests.conftest import TEST_PASSWORD, get_csrf, run_migrations
+
+# --- Backups -------------------------------------------------------------------------------
+
+
+def test_backup_is_a_consistent_copy(app: FastAPI, db: Session) -> None:
+    db.add(Book(title="Dune"))
+    db.commit()
+    data_dir = app.state.settings.data_dir
+    (data_dir / "covers").mkdir(exist_ok=True)
+    (data_dir / "covers" / "1.jpg").write_bytes(b"jpeg")
+    result = create_backup(data_dir)
+    with sqlite3.connect(result.database) as conn:
+        assert conn.execute("SELECT title FROM books").fetchall() == [("Dune",)]
+    assert result.covers is not None and result.covers.stat().st_size > 0
+
+
+def test_backup_rotation(app: FastAPI) -> None:
+    data_dir = app.state.settings.data_dir
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    for day in range(5):
+        create_backup(data_dir, keep=3, now=start + timedelta(days=day))
+    names = [p.name for p in list_backups(data_dir)]
+    assert names == [
+        "library-20260105-000000.db",
+        "library-20260104-000000.db",
+        "library-20260103-000000.db",
+    ]
+    assert not (data_dir / "backups" / "covers-20260101-000000.tar.gz").exists()
+
+
+def test_backup_requires_database(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        create_backup(tmp_path)
+
+
+# --- Security headers ----------------------------------------------------------------------
+
+
+def test_security_headers(client: TestClient) -> None:
+    headers = client.get("/login").headers
+    csp = headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+    assert headers["x-content-type-options"] == "nosniff"
+    assert "camera=(self)" in headers["permissions-policy"]
+    assert "strict-transport-security" not in headers  # only when HTTPS_ONLY
+
+
+def test_hsts_in_production(tmp_path: Path) -> None:
+    settings = Settings(
+        secret_key="prod-secret", data_dir=tmp_path, https_only=True,
+        public_base_url="https://books.example.com",
+    )  # fmt: skip
+    app = create_app(settings)
+    run_migrations(app)
+    with TestClient(app, base_url="https://testserver") as c:
+        assert "max-age" in c.get("/login").headers["strict-transport-security"]
+
+
+# --- Per-IP login limit behind Cloudflare ----------------------------------------------------
+
+
+def _attempt(client: TestClient, token: str, username: str, ip: str) -> int:
+    data = {"username": username, "password": "wrong", "csrf_token": token}
+    return client.post("/login", data=data, headers={"CF-Connecting-IP": ip}).status_code
+
+
+def test_per_ip_limit_uses_cloudflare_header_when_trusted(app: FastAPI, user: User) -> None:
+    app.state.settings.trust_proxy_headers = True
+    with TestClient(app) as client:
+        token = get_csrf(client)
+        # 20 tries spread over many usernames from one IP...
+        for i in range(20):
+            assert _attempt(client, token, f"user{i}", "203.0.113.9") == 401
+        assert _attempt(client, token, "someone-else", "203.0.113.9") == 429
+        # ...don't block a different visitor.
+        data = {"username": "alice", "password": TEST_PASSWORD, "csrf_token": token}
+        response = client.post(
+            "/login",
+            data=data,
+            headers={"CF-Connecting-IP": "198.51.100.7"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+
+
+def test_cloudflare_header_ignored_unless_trusted(app: FastAPI, user: User) -> None:
+    with TestClient(app) as client:
+        token = get_csrf(client)
+        for i in range(20):
+            _attempt(client, token, f"user{i}", f"10.0.0.{i}")  # spoofed, ignored → same client
+        assert _attempt(client, token, "other", "10.0.0.99") == 429

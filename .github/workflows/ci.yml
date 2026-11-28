@@ -22,17 +22,38 @@ jobs:
         run: uv run pytest --cov=app --cov-report=term-missing
 
   docker:
-    # Proves the image builds for the Pi. Publishing to GHCR is added in M8.
+    # Builds the image for amd64 and arm64 (the Pi). On pushes to main it is published to
+    # GHCR, and the Pi pulls it; pull requests only check that it builds.
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/justinhks/home-library
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: false
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

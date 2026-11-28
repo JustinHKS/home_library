@@ -17,6 +17,7 @@ from app.auth import (
     verify_csrf,
 )
 from app.db import get_db
+from app.security import client_ip
 from app.templating import templates
 
 router = APIRouter(dependencies=[Depends(verify_csrf)])
@@ -36,11 +37,15 @@ def login(
     next: Annotated[str, Form()] = "/",
 ) -> Response:
     limiter: LoginRateLimiter = request.app.state.login_limiter
+    ip_limiter: LoginRateLimiter = request.app.state.ip_login_limiter
     username = normalize_username(username)
     key = username
+    ip = client_ip(request)
     context = {"next": safe_next(next), "username": username}
 
-    if not limiter.try_acquire(key):
+    # Two limits: per username (protects each account) and per IP (stops one visitor from
+    # trying passwords across many usernames).
+    if not ip_limiter.try_acquire(ip) or not limiter.try_acquire(key):
         context["error"] = "Too many failed attempts. Try again in a few minutes."
         return templates.TemplateResponse(
             request, "login.html", context, status_code=status.HTTP_429_TOO_MANY_REQUESTS
@@ -54,6 +59,7 @@ def login(
         )
 
     limiter.reset(key)
+    ip_limiter.reset(ip)
     log_in(request, user)
     return RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
 
