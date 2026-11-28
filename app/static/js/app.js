@@ -43,7 +43,22 @@ document.addEventListener("click", (event) => {
   document.querySelectorAll(`[aria-controls="${panel.id}"]`).forEach((opener) => {
     opener.setAttribute("aria-expanded", String(!panel.hidden));
   });
-  if (!panel.hidden) panel.querySelector("select, input, button")?.focus({ preventScroll: true });
+  if (!panel.hidden) {
+    panel.querySelector("select, input")?.focus({ preventScroll: true });
+  } else if (!button.hasAttribute("aria-controls")) {
+    // Closed from inside the sheet (Done, backdrop): hand focus back to the opener instead of
+    // leaving it on an element that is now hidden.
+    document.querySelector(`[aria-controls="${panel.id}"]`)?.focus({ preventScroll: true });
+  }
+});
+
+// Escape closes an open toggle panel (the library's filter sheet on phones).
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const panel = document.activeElement?.closest("[role='dialog']:not([hidden])");
+  if (!panel?.id) return;
+  const closer = panel.querySelector(`[data-toggle="#${panel.id}"]`);
+  if (closer) closer.click();
 });
 
 // htmx only swaps 2xx responses by default. Our partials use 400/409/422 for "fix this and
