@@ -4,8 +4,9 @@
 #   deploy/deploy.sh                 # uses PI_HOST=raspberrypi.local
 #   PI_HOST=192.168.1.50 deploy/deploy.sh
 #
-# Copies the compose file and backup script to ~/home-library on the Pi, creates .env on the
-# first run (with a generated SECRET_KEY), then pulls the latest image and restarts.
+# Copies the compose file and scripts to ~/home-library on the Pi, creates .env on the first
+# run (with a generated SECRET_KEY), installs the cron jobs (auto-update every 5 minutes,
+# backup nightly), then pulls the latest image and restarts.
 set -eu
 PI_HOST="${PI_HOST:-raspberrypi.local}"
 APP_DIR="${APP_DIR:-home-library}"
@@ -14,7 +15,7 @@ cd "$(dirname "$0")/.."
 echo "→ Preparing ~/$APP_DIR on $PI_HOST"
 ssh "$PI_HOST" "mkdir -p $APP_DIR/data $APP_DIR/scripts"
 scp -q deploy/docker-compose.prod.yml "$PI_HOST:$APP_DIR/docker-compose.prod.yml"
-scp -q scripts/backup.sh "$PI_HOST:$APP_DIR/scripts/backup.sh"
+scp -q scripts/backup.sh scripts/auto-update.sh "$PI_HOST:$APP_DIR/scripts/"
 
 if ! ssh "$PI_HOST" "test -f $APP_DIR/.env"; then
   echo "→ Creating $APP_DIR/.env (first deploy)"
@@ -33,8 +34,16 @@ if ssh "$PI_HOST" "grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=\$' $APP_DIR/.env"; then
   exit 1
 fi
 
+echo "→ Installing cron jobs (auto-update every 5 min, backup at 03:00)"
+# Replace only our own lines (tagged home-library) and keep anything else in the crontab.
+ssh "$PI_HOST" "chmod +x $APP_DIR/scripts/*.sh && \
+  { crontab -l 2>/dev/null | grep -v '# home-library' || true; \
+    echo '*/5 * * * * \$HOME/$APP_DIR/scripts/auto-update.sh # home-library'; \
+    echo '0 3 * * * \$HOME/$APP_DIR/scripts/backup.sh >> \$HOME/$APP_DIR/backup.log 2>&1 # home-library'; \
+  } | crontab -"
+
 echo "→ Pulling image and restarting"
-ssh "$PI_HOST" "cd $APP_DIR && chmod +x scripts/backup.sh && \
+ssh "$PI_HOST" "cd $APP_DIR && \
   docker compose -f docker-compose.prod.yml pull && \
   docker compose -f docker-compose.prod.yml up -d --remove-orphans && \
   docker image prune -f >/dev/null"

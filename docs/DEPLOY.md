@@ -61,18 +61,30 @@ ssh raspberrypi.local 'cd ~/home-library && docker compose -f docker-compose.pro
 
 Open `https://books.yourdomain.com`, sign in, and invite everyone else from **More → Invite people**.
 
-**Updating** later: push to `main`, wait for CI to go green, run `deploy/deploy.sh`. Database
-migrations run automatically when the container starts.
+## Automatic updates (continuous deployment)
+
+GitHub can't reach the Pi (nothing is exposed), so the Pi pulls instead. `deploy.sh` installs
+a cron job that runs `scripts/auto-update.sh` every 5 minutes:
+
+```
+git push ─▶ CI: lint, types, tests ─▶ publish image to GHCR
+                                         │  (only if tests pass)
+Pi, every 5 min: pull ─ new image? ─ yes ─▶ backup ─▶ recreate app (migrations run) ─▶ health check
+                                    └ no ─▶ nothing to do
+```
+
+Outcomes are logged to `~/home-library/deploy.log` (`ssh pi 'tail ~/home-library/deploy.log'`).
+If an update is unhealthy, the log says so; restore the backup taken just before it (see
+**Restore** below). To pause automatic updates, comment out the `auto-update.sh` line with
+`crontab -e` on the Pi. Re-running `deploy/deploy.sh` is still the way to roll out changes to
+the compose file or scripts themselves.
 
 ## 4. Backups
 
 `scripts/backup.sh` takes a consistent SQLite snapshot (SQLite's backup API, safe while the
 app is running) plus a tarball of the covers into `~/home-library/data/backups/`, keeping 14.
-Schedule it nightly on the Pi with `crontab -e`:
-
-```
-0 3 * * * $HOME/home-library/scripts/backup.sh >> $HOME/home-library/backup.log 2>&1
-```
+`deploy.sh` schedules it nightly at 03:00 (the Pi's time zone) and it also runs before every
+automatic update.
 
 Backups on the same SD card don't survive a dead card, so copy them off the Pi too: set
 `BACKUP_RSYNC_TARGET=user@nas:/backups/home-library` in the crontab line, or pull them to
