@@ -4,7 +4,8 @@
 #
 #   1. pull ghcr.io/justinhks/home-library:latest (only published after CI tests pass)
 #   2. no new image → exit quietly
-#   3. new image → back up the database, recreate the app (migrations run on start),
+#   3. new image → back up the database (a pre-update snapshot; the last 3 are kept),
+#      recreate the app (migrations run on start),
 #      wait for the health check, log the outcome
 #
 # Log: ~/home-library/deploy.log
@@ -33,7 +34,11 @@ latest=$(docker image inspect -f '{{.Id}}' "$image")
 log "new image ${latest#sha256:} (was ${running#sha256:}); updating"
 if [ -n "$container" ]; then
   # Snapshot before migrations touch the schema; the restore steps are in docs/DEPLOY.md.
-  $COMPOSE exec -T app python -m app.cli backup >> "$LOG" 2>&1 || log "backup failed; continuing"
+  # The running container is the *old* image; one built before --pre-update existed rejects
+  # the flag, so fall back to a plain backup rather than migrating with no snapshot.
+  if ! $COMPOSE exec -T app python -m app.cli backup --pre-update >> "$LOG" 2>&1; then
+    $COMPOSE exec -T app python -m app.cli backup >> "$LOG" 2>&1 || log "backup failed; continuing"
+  fi
 fi
 $COMPOSE up -d >> "$LOG" 2>&1
 

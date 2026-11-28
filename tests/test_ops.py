@@ -42,6 +42,57 @@ def test_backup_rotation(app: FastAPI) -> None:
     assert not (data_dir / "backups" / "covers-20260101-000000.tar.gz").exists()
 
 
+def test_pre_update_backups_rotate_separately_from_nightly(app: FastAPI) -> None:
+    """A busy deploy day must not push the nightly backups out (and vice versa)."""
+    data_dir = app.state.settings.data_dir
+    (data_dir / "covers").mkdir(exist_ok=True)
+    (data_dir / "covers" / "1.jpg").write_bytes(b"jpeg")
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    for day in range(3):
+        create_backup(data_dir, keep=3, now=start + timedelta(days=day))
+    for minute in range(10):  # ten deploys in one afternoon
+        result = create_backup(
+            data_dir, keep=3, now=start + timedelta(days=3, minutes=minute), pre_update=True
+        )
+        assert result.covers is None  # database only
+    assert len(list_backups(data_dir)) == 3  # nightly ones all survived
+    assert len(list(data_dir.glob("backups/covers-*.tar.gz"))) == 3
+    assert [p.name for p in list_backups(data_dir, pre_update=True)] == [
+        "library-pre-update-20260104-000900.db",
+        "library-pre-update-20260104-000800.db",
+        "library-pre-update-20260104-000700.db",
+    ]
+    # And a nightly rotation leaves the pre-update snapshots alone.
+    create_backup(data_dir, keep=1, now=start + timedelta(days=5))
+    assert len(list_backups(data_dir)) == 1
+    assert len(list_backups(data_dir, pre_update=True)) == 3
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["backup"], (14, False)),
+        (["backup", "--pre-update"], (3, True)),
+        (["backup", "--pre-update", "--keep", "5"], (5, True)),
+    ],
+)
+def test_backup_cli_defaults(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, argv: list[str], expected: tuple[int, bool]
+) -> None:
+    from app import cli
+
+    calls: list[tuple[int, bool]] = []
+
+    def fake_backup(data_dir: Path, keep: int, *, pre_update: bool) -> object:
+        calls.append((keep, pre_update))
+        return create_backup(data_dir, keep=keep, pre_update=pre_update)
+
+    monkeypatch.setattr(cli, "get_settings", lambda: app.state.settings)
+    monkeypatch.setattr(cli, "create_backup", fake_backup)
+    assert cli.main(argv, session_factory=app.state.sessionmaker) == 0
+    assert calls == [expected]
+
+
 def test_backup_requires_database(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         create_backup(tmp_path)

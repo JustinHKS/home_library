@@ -6,7 +6,7 @@ python -m app.cli list-users
 python -m app.cli delete-user alice
 python -m app.cli seed-genres
 python -m app.cli fetch-covers   # retry covers that failed to download
-python -m app.cli backup [--keep 14]
+python -m app.cli backup [--keep N] [--pre-update]
 python -m app.cli refresh-recommendations [--no-descriptions]
 """
 
@@ -23,7 +23,7 @@ from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.errors import UserError
 from app.models import Book, User
-from app.services.backup import create_backup
+from app.services.backup import PRE_UPDATE_KEEP, create_backup
 from app.services.covers import cache_cover
 from app.services.genres import seed_default_genres
 from app.services.lookup import make_client
@@ -115,7 +115,14 @@ def main(
     rec = sub.add_parser("refresh-recommendations", help="rebuild the discovery pool")
     rec.add_argument("--no-descriptions", action="store_true", help="skip fetching descriptions")
     backup = sub.add_parser("backup")
-    backup.add_argument("--keep", type=_positive_int, default=14, help="how many backups to keep")
+    backup.add_argument(
+        "--keep", type=_positive_int, help="how many to keep (default 14, or 3 with --pre-update)"
+    )
+    backup.add_argument(
+        "--pre-update",
+        action="store_true",
+        help="database-only snapshot before a deploy, rotated separately from nightly backups",
+    )
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -133,7 +140,8 @@ def main(
         return 0
     if args.command == "backup":
         try:
-            result = create_backup(settings.data_dir, keep=args.keep)
+            keep = args.keep or (PRE_UPDATE_KEEP if args.pre_update else 14)
+            result = create_backup(settings.data_dir, keep=keep, pre_update=args.pre_update)
         except (FileNotFoundError, RuntimeError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1

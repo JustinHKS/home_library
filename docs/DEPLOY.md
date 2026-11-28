@@ -86,8 +86,11 @@ app is running) plus a tarball of the covers into `~/home-library/data/backups/`
 Ebook files never change once uploaded, so they go into a single mirror,
 `data/backups/ebooks/`, as hard links where possible: no extra space, yet a deleted ebook
 is still recoverable.
-`deploy.sh` schedules it nightly at 03:00 (the Pi's time zone) and it also runs before every
-automatic update.
+`deploy.sh` schedules it nightly at 03:00 (the Pi's time zone).
+
+Every automatic update also takes a database-only snapshot first,
+`data/backups/library-pre-update-<stamp>.db`. Those are rotated separately (the last 3 are
+kept), so a day with many deploys never pushes out the nightly backups.
 
 Backups on the same SD card don't survive a dead card, so copy them off the Pi too: set
 `BACKUP_RSYNC_TARGET=user@nas:/backups/home-library` in the crontab line, or pull them to
@@ -99,9 +102,9 @@ your laptop now and then with
 ```bash
 cd ~/home-library
 docker compose -f docker-compose.prod.yml stop app
-cp data/backups/library-<stamp>.db data/library.db
+cp data/backups/library-<stamp>.db data/library.db   # or library-pre-update-<stamp>.db
 rm -f data/library.db-wal data/library.db-shm
-tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/
+tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/ (skip for a pre-update snapshot: it has no covers tarball and data/covers/ is still current)
 find data/backups/ebooks -maxdepth 1 -type f ! -name '*.replaced-*' \
   -exec cp -n {} data/ebooks/ \;                          # restores ebook files (one mirror)
 docker compose -f docker-compose.prod.yml start app
