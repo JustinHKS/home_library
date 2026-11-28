@@ -1,0 +1,32 @@
+"""Application settings, loaded from environment variables and an optional .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Placeholder so `uv run` works out of the box locally; rejected in production (see below).
+DEV_SECRET_KEY = "dev-insecure-change-me"  # noqa: S105
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "Home Library"
+    secret_key: str = DEV_SECRET_KEY
+    data_dir: Path = Path("data")
+    https_only: bool = False
+    google_books_api_key: str | None = None
+    log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def _require_real_secret_in_production(self) -> "Settings":
+        if self.https_only and self.secret_key in (DEV_SECRET_KEY, "change-me", ""):
+            raise ValueError("SECRET_KEY must be set to a random value when HTTPS_ONLY=true")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

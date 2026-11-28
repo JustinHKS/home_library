@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="empty-state">
+  <h1>Your library is empty</h1>
+  <p>Scan a barcode or add a book by hand to get started.</p>
+  <p class="actions">
+    <a href="/scan" role="button">Scan a book</a>
+    <a href="/books/new" role="button" class="secondary outline">Add manually</a>
+  </p>
+</section>
+{% endblock %}

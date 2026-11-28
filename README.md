@@ -1,1 +1,45 @@
-# home_library
+# Home Library
+
+A self-hosted catalog for physical books. Scan ISBN barcodes with your phone, organise books by
+genre and shelf, and reach it from anywhere over Tailscale. Built with FastAPI, SQLite, Jinja and
+htmx, and runs in Docker on a Raspberry Pi.
+
+> **Status:** early development (milestone 0: skeleton).
+
+## Quick start (development)
+
+Requires [uv](https://docs.astral.sh/uv/) and, optionally, Docker.
+
+```bash
+cp .env.example .env
+uv sync                                # creates .venv with Python 3.13 and dependencies
+uv run uvicorn app.main:app --reload   # http://localhost:8000
+```
+
+Or with Docker:
+
+```bash
+docker compose up --build
+```
+
+## Development
+
+```bash
+uv run pytest                      # tests
+uv run ruff check . && uv run ruff format .
+uv run mypy app
+uv run pre-commit install          # run lint and secret scanning on every commit
+```
+
+## Roadmap
+
+- [x] M0 Skeleton: app, Docker, CI
+- [ ] M1 Data model and login
+- [ ] M2 Locations and genres
+- [ ] M3 Manual entry, browse and search
+- [ ] M4 ISBN lookup (Open Library, Google Books fallback)
+- [ ] M5 Phone barcode scanning
+- [ ] M6 Cover caching
+- [ ] M7 CSV export and polish
+- [ ] M8 Raspberry Pi deployment and backups
+- [ ] M9 Docs and screenshots
