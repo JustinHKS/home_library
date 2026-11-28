@@ -1,0 +1,82 @@
+{% from "icons.html" import icon %}
+{% if state == "found" %}
+<form class="scan-card" hx-post="/scan/save" hx-target="#scan-result" hx-disabled-elt="find button">
+  {% for name in ("isbn", "title", "authors", "publisher", "year", "cover_url", "subjects", "description", "location_id") %}
+  <input type="hidden" name="{{ name }}" value="{{ form[name] }}">
+  {% endfor %}
+  <input type="hidden" name="confirm_copy" value="1">
+
+  <div class="scan-card-head">
+    {% if found.cover_url %}
+    <img class="scan-cover" src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer">
+    {% else %}
+    <span class="scan-cover cover-placeholder h0"><span class="t">{{ found.title }}</span></span>
+    {% endif %}
+    <div>
+      <h2>{{ found.title }}</h2>
+      <p class="muted">{{ found.authors|join(", ") or "Unknown author" }}{% if found.year %} · {{ found.year }}{% endif %}</p>
+      <p class="where-line">{{ icon("shelf", 16) }} {{ current.label if current else "No location" }}</p>
+    </div>
+  </div>
+
+  {% if copies %}
+  <div class="notice" role="alert">{{ icon("alert", 20) }}
+    <p>You already have {{ copies|length }} cop{{ 'y' if copies|length == 1 else 'ies' }}:
+      {{ copies|copy_places }}. Save adds another.</p>
+  </div>
+  {% endif %}
+
+  <fieldset class="genre-chips">
+    <legend>Genre</legend>
+    {% for g in chips %}
+    <label class="chip-radio"><input type="radio" name="genre_id" value="{{ g.id }}" {% if loop.first %}checked{% endif %}><span>{{ g.name }}</span></label>
+    {% endfor %}
+    <label class="chip-radio"><input type="radio" name="genre_id" value="" {% if not chips %}checked{% endif %}><span>None</span></label>
+    {% if genres %}
+    <select name="genre_other" aria-label="Other genre">
+      <option value="">Other genre…</option>
+      {% for g in genres %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+  </fieldset>
+
+  <div class="scan-actions">
+    <button type="submit" class="scan-save">{{ icon("check", 20) }} Save</button>
+    <a role="button" class="secondary outline" href="/books/new?lookup=1&amp;isbn={{ found.isbn13 }}">Edit details</a>
+    <button type="button" class="secondary outline" data-scan-skip>Skip</button>
+  </div>
+  <small class="muted source">From {{ found.source }} · ISBN {{ found.isbn13 }}</small>
+</form>
+
+{% elif state == "saved" %}
+<div class="scan-card scan-saved" role="status">
+  <p>{{ icon("check", 22) }} Added <a href="/books/{{ book.id }}">“{{ book.title }}”</a>{% if book.location %} to {{ book.location.label }}{% endif %}.</p>
+  <p class="muted">Ready for the next book.</p>
+</div>
+<section id="scan-recent" class="scan-recent" hx-swap-oob="true">
+  {% include "partials/scan_recent.html" %}
+</section>
+
+{% elif state == "missing" %}
+<div class="scan-card">
+  <p><strong>No details found for ISBN {{ isbn13 }}.</strong></p>
+  {% if copies %}<p class="muted">You already have {{ copies|length }} cop{{ 'y' if copies|length == 1 else 'ies' }} of this ISBN.</p>{% endif %}
+  <div class="scan-actions">
+    <a role="button" href="/books/new?isbn={{ isbn13 }}">Add it by hand</a>
+    <button type="button" class="secondary outline" data-scan-skip>Skip</button>
+  </div>
+</div>
+
+{% elif state == "invalid" %}
+<div class="scan-card">
+  <p><strong>{% if raw %}“{{ raw }}” isn't a valid ISBN.{% else %}Type or scan an ISBN.{% endif %}</strong></p>
+  <p class="muted">ISBNs are 10 or 13 digits, usually starting 978 or 979, printed above the barcode.</p>
+  <button type="button" class="secondary outline" data-scan-skip>OK</button>
+</div>
+
+{% elif state == "error" %}
+<div class="scan-card">
+  <p class="form-error"><strong>Couldn't save:</strong> {{ message }}</p>
+  <button type="button" class="secondary outline" data-scan-skip>OK</button>
+</div>
+{% endif %}

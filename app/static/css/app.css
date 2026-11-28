@@ -269,3 +269,85 @@ button, [role="button"], input[type="submit"] { min-height: 2.9rem; }
 .lookup-form .search-row button { margin: 0; width: auto; flex: 0 0 auto; }
 .lookup-form .flash { margin: 0.75rem 0 0; }
 .lookup-hint { font-size: 0.85rem; margin: 0.6rem 0 0; }
+
+/* ---- Scan --------------------------------------------------------------------------------- */
+.scan-shelf {
+  position: sticky; top: var(--topbar-height); z-index: 15;
+  margin: -1rem calc(-1 * var(--gutter)) 0.75rem; padding: 0.6rem var(--gutter);
+  background: var(--pico-background-color); border-bottom: 1px solid var(--hairline);
+}
+.scan-shelf label { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.25rem; display: flex; gap: 0.35rem; align-items: center; }
+.scan-shelf select { margin: 0; font-weight: 600; }
+.camera {
+  position: relative; aspect-ratio: 4 / 3; max-height: 55vh; width: 100%; overflow: hidden;
+  border-radius: var(--pico-border-radius); background: #111; margin-bottom: 0.75rem;
+}
+.camera { transition: max-height 0.25s ease; }
+/* While a confirm card is open, shrink the preview so Save stays within thumb reach. */
+.camera.has-card { max-height: 22vh; }
+.camera video { width: 100%; height: 100%; object-fit: cover; display: none; }
+.camera[data-state="running"] video { display: block; }
+.camera-guide {
+  position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%; display: none;
+  border: 3px solid rgb(255 255 255 / 0.85); border-radius: 0.75rem;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);
+}
+.camera[data-state="running"] .camera-guide { display: block; }
+.camera[data-paused] .camera-guide { border-color: #3ecf8e; }
+.camera-idle {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0.75rem; padding: 1rem; text-align: center; color: #ddd;
+}
+.camera[data-state="running"] .camera-idle { display: none; }
+.camera-idle button { width: auto; display: inline-flex; align-items: center; gap: 0.5rem; }
+.camera[data-state="unsupported"] #camera-start { display: none; }
+.camera-msg { color: #bbb; margin: 0; font-size: 0.9rem; }
+.camera-stop {
+  position: absolute; top: 0.5rem; right: 0.5rem; display: none; width: 2.75rem; height: 2.75rem;
+  min-height: 0; padding: 0; border-radius: 50%; place-items: center; opacity: 0.85;
+}
+.camera[data-state="running"] .camera-stop { display: grid; }
+.isbn-form { margin-bottom: 0.75rem; }
+.isbn-form .search-row button { margin: 0; width: auto; flex: 0 0 auto; }
+.scan-result:empty { display: none; }
+.scan-result { scroll-margin-top: calc(var(--topbar-height) + 5.5rem); }
+.scan-result.htmx-request { opacity: 0.6; }
+.scan-card {
+  padding: 1rem; margin-bottom: 1rem; border-radius: var(--pico-border-radius);
+  background: var(--surface); border: 1px solid var(--hairline);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.06);
+}
+.scan-card-head { display: flex; gap: 0.9rem; margin-bottom: 0.75rem; }
+.scan-cover { width: 4.5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.3rem; flex: 0 0 auto; padding: 0.4rem; }
+img.scan-cover { padding: 0; background: var(--hairline); }
+.scan-card h2 { font-size: 1.05rem; margin: 0 0 0.2rem; }
+.scan-card-head p { margin: 0 0 0.2rem; font-size: 0.9rem; }
+.where-line { display: flex; align-items: center; gap: 0.3rem; color: var(--pico-muted-color); }
+.genre-chips { border: none; padding: 0; margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.genre-chips legend { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.35rem; padding: 0; }
+.genre-chips select { margin: 0; width: auto; flex: 1 1 9rem; padding-top: 0.35rem; padding-bottom: 0.35rem; min-height: 2.5rem; }
+.chip-radio { margin: 0; cursor: pointer; }
+.chip-radio input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-radio span {
+  display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.9rem; border-radius: 999px;
+  border: 1px solid var(--hairline); background: var(--pico-background-color); font-size: 0.9rem;
+}
+.chip-radio input:checked + span { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: transparent; }
+.chip-radio input:focus-visible + span { outline: 2px solid var(--pico-primary); outline-offset: 2px; }
+.scan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.scan-actions > * { margin: 0; width: 100%; }
+.scan-actions .scan-save { grid-column: 1 / -1; display: inline-flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 1.05rem; }
+.scan-card .source { display: block; margin-top: 0.6rem; font-size: 0.75rem; }
+.scan-saved { border-color: color-mix(in srgb, var(--pico-ins-color) 50%, transparent); }
+.scan-saved p { margin: 0 0 0.25rem; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.scan-saved .icon { color: var(--pico-ins-color); }
+.scan-recent h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pico-muted-color); margin-top: 1.5rem; }
+.recent-list { list-style: none; padding: 0; margin: 0; }
+.recent-list li { list-style: none; display: flex; flex-direction: column; padding: 0.5rem 0; border-bottom: 1px solid var(--hairline); }
+.recent-list small { font-size: 0.8rem; }
+@media (min-width: 768px) {
+  .scan-shelf { margin-top: -1.5rem; }
+  .camera { max-width: 36rem; }
+  .scan-actions { grid-template-columns: auto auto auto; justify-content: start; }
+  .scan-actions .scan-save { grid-column: auto; }
+}

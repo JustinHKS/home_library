@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Scan · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="scan-shelf">
+  <label for="shelf">{{ icon("shelf", 18) }} Adding to</label>
+  <select id="shelf" name="location_id" hx-post="/scan/shelf" hx-trigger="change" hx-swap="none">
+    <option value="">No location</option>
+    {% for loc in locations %}<option value="{{ loc.id }}" {% if current and current.id == loc.id %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
+  </select>
+  {% if not locations %}<small class="muted"><a href="/locations">Add your shelves</a> to scan a whole shelf in a row.</small>{% endif %}
+</div>
+
+<section class="camera" id="camera" data-state="idle">
+  <video id="camera-video" playsinline muted aria-label="Camera preview"></video>
+  <div class="camera-guide" aria-hidden="true"></div>
+  <div class="camera-idle">
+    <button type="button" id="camera-start">{{ icon("camera", 20) }} Start camera</button>
+    <p class="camera-msg muted" id="camera-msg">Point the camera at the barcode on the back cover.</p>
+  </div>
+  <button type="button" id="camera-stop" class="camera-stop secondary" aria-label="Stop camera">{{ icon("x", 20) }}</button>
+</section>
+
+<form id="isbn-form" class="isbn-form" hx-post="/scan/lookup" hx-target="#scan-result" hx-indicator="#scan-result"
+      hx-disabled-elt="find button">
+  <label for="isbn-input" class="visually-hidden">ISBN</label>
+  <div class="search-row">
+    <input id="isbn-input" name="isbn" inputmode="numeric" autocomplete="off" placeholder="…or type the ISBN"
+           enterkeyhint="go">
+    <button type="submit" class="secondary">Look up</button>
+  </div>
+</form>
+
+<div id="scan-result" class="scan-result" aria-live="polite"></div>
+
+<section id="scan-recent" class="scan-recent">
+  {% include "partials/scan_recent.html" %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', path='vendor/zxing-browser.min.js') }}" defer></script>
+<script src="{{ url_for('static', path='js/scan.js') }}" defer></script>
+{% endblock %}

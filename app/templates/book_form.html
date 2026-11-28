@@ -33,7 +33,7 @@
     {{ icon("alert", 20) }}
     <div>
       <p><strong>You already have {{ copies|length }} cop{{ 'y' if copies|length == 1 else 'ies' }} of this ISBN.</strong></p>
-      <p class="muted">{% for c in copies %}{{ c.location.label if c.location else "No location" }}{{ ", " if not loop.last }}{% endfor %}</p>
+      <p class="muted">{{ copies|copy_places }}</p>
       <input type="hidden" name="confirm_copy" value="1">
       <p><small>Press Save again to add another copy.</small></p>
     </div>

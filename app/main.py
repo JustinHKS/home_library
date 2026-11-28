@@ -13,7 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import auth, books, genres, invites, locations, pages
+from app.routers import auth, books, genres, invites, locations, pages, scan
 from app.services.lookup import make_client
 from app.templating import templates
 
@@ -71,5 +71,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(locations.router)
     app.include_router(genres.router)
     app.include_router(books.router)
+    app.include_router(scan.router)
     app.include_router(pages.router)
     return app

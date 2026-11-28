@@ -43,5 +43,17 @@ def _dict_without_empty(params: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in params.items() if v not in ("", None) and defaults.get(k) != v}
 
 
+def _copy_places(copies: list[Any]) -> str:
+    """'2 on Study > A > 1, 1 with no location' for duplicate-ISBN warnings."""
+    counts: dict[str, int] = {}
+    for book in copies:
+        place = book.location.label if book.location else "no location"
+        counts[place] = counts.get(place, 0) + 1
+    return ", ".join(
+        f"{n} {'with' if place == 'no location' else 'on'} {place}" for place, n in counts.items()
+    )
+
+
 templates = Jinja2Templates(directory=TEMPLATES_DIR, context_processors=[_common_context])
 templates.env.filters["dict_without_empty"] = _dict_without_empty
+templates.env.filters["copy_places"] = _copy_places
