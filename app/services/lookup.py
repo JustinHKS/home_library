@@ -18,10 +18,16 @@ import httpx
 logger = logging.getLogger(__name__)
 
 OPEN_LIBRARY_URL = "https://openlibrary.org/api/books"
+OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
+SEARCH_FIELDS = (
+    "key,title,subtitle,author_name,first_publish_year,publisher,number_of_pages_median,"
+    "subject,cover_i,isbn,ratings_average,ratings_count,readinglog_count,language"
+)
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
 # Open Library asks API clients to identify themselves.
 USER_AGENT = "HomeLibrary/0.1 (+https://github.com/JustinHKS/home_library)"
-TIMEOUT = httpx.Timeout(6.0, connect=4.0)
+# Open Library is sometimes slow (several seconds) under load; give it room, retry once.
+TIMEOUT = httpx.Timeout(12.0, connect=5.0)
 MAX_SUBJECTS = 60
 
 _YEAR = re.compile(r"\b(1[5-9]\d\d|20\d\d)\b")
@@ -134,8 +140,60 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: dict[str, str])
 
 async def fetch_open_library(client: httpx.AsyncClient, isbn13: str) -> BookLookup | None:
     params = {"bibkeys": f"ISBN:{isbn13}", "format": "json", "jscmd": "data"}
-    payload = await _get_json(client, OPEN_LIBRARY_URL, params)
+    try:
+        payload = await _get_json(client, OPEN_LIBRARY_URL, params)
+    except (httpx.TimeoutException, httpx.RemoteProtocolError):
+        payload = await _get_json(client, OPEN_LIBRARY_URL, params)  # one retry
     return parse_open_library(isbn13, payload) if isinstance(payload, dict) else None
+
+
+def search_doc_to_lookup(doc: dict[str, Any], isbn13: str | None = None) -> BookLookup | None:
+    """Map an Open Library search result to a BookLookup (used for ISBN and title search)."""
+    if not doc.get("title"):
+        return None
+    if isbn13 is None:
+        from app.services.isbn import to_isbn13
+
+        isbn13 = next((i for i in (to_isbn13(x) for x in doc.get("isbn", [])) if i), None)
+    title = doc["title"] + (f": {doc['subtitle']}" if doc.get("subtitle") else "")
+    cover = (
+        f"https://covers.openlibrary.org/b/id/{doc['cover_i']}-L.jpg"
+        if doc.get("cover_i")
+        else None
+    )
+    return BookLookup(
+        isbn13=isbn13 or "",
+        title=title,
+        source="Open Library",
+        authors=_dedupe(doc.get("author_name", []), 10),
+        publisher=next(iter(doc.get("publisher", [])), None),
+        year=doc.get("first_publish_year")
+        if isinstance(doc.get("first_publish_year"), int)
+        else None,
+        cover_url=cover,
+        subjects=_dedupe(doc.get("subject", []), MAX_SUBJECTS),
+        pages=_pages(doc.get("number_of_pages_median")),
+    )
+
+
+async def fetch_open_library_search(client: httpx.AsyncClient, isbn13: str) -> BookLookup | None:
+    """Second Open Library route (the search index), used when the books API fails."""
+    params = {"isbn": isbn13, "fields": SEARCH_FIELDS, "limit": "1"}
+    payload = await _get_json(client, OPEN_LIBRARY_SEARCH_URL, params)
+    docs = payload.get("docs") if isinstance(payload, dict) else None
+    return search_doc_to_lookup(docs[0], isbn13) if docs else None
+
+
+async def search_titles(client: httpx.AsyncClient, text: str, limit: int = 8) -> list[BookLookup]:
+    """Find books by title/author (for covers whose barcode is hidden by a price tag)."""
+    params = {"q": text, "fields": SEARCH_FIELDS, "limit": str(limit)}
+    try:
+        payload = await _get_json(client, OPEN_LIBRARY_SEARCH_URL, params)
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Open Library title search failed: %r", exc)
+        return []
+    docs = payload.get("docs", []) if isinstance(payload, dict) else []
+    return [r for r in (search_doc_to_lookup(d) for d in docs) if r is not None]
 
 
 async def fetch_google_books(
@@ -154,13 +212,14 @@ async def lookup_isbn(
     """Look up a (validated) ISBN-13. Returns None when neither source knows the book."""
     sources: list[tuple[str, Callable[[], Awaitable[BookLookup | None]]]] = [
         ("Open Library", partial(fetch_open_library, client, isbn13)),
+        ("Open Library search", partial(fetch_open_library_search, client, isbn13)),
         ("Google Books", partial(fetch_google_books, client, isbn13, google_api_key)),
     ]
     for name, fetch in sources:
         try:
             result = await fetch()
         except (httpx.HTTPError, ValueError) as exc:  # network, HTTP status, bad JSON
-            logger.warning("%s lookup for %s failed: %s", name, isbn13, exc)
+            logger.warning("%s lookup for %s failed: %r", name, isbn13, exc)  # repr shows the type
             continue
         if result is not None:
             return result

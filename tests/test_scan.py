@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Book, User
 from app.services import genres, locations
-from app.services.lookup import GOOGLE_BOOKS_URL, OPEN_LIBRARY_URL
+from app.services.lookup import GOOGLE_BOOKS_URL, OPEN_LIBRARY_SEARCH_URL, OPEN_LIBRARY_URL
 from tests.conftest import get_csrf, make_image
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -144,6 +144,7 @@ def test_duplicate_warning_on_card(auth_client: TestClient, db: Session) -> None
 def test_lookup_not_found(auth_client: TestClient) -> None:
     token = get_csrf(auth_client, "/scan")
     respx.get(OPEN_LIBRARY_URL).respond(json={})
+    respx.get(OPEN_LIBRARY_SEARCH_URL).respond(json={"docs": []})
     respx.get(GOOGLE_BOOKS_URL).respond(json={"totalItems": 0})
     card = auth_client.post("/scan/lookup", data={"isbn": DUNE}, headers=_hx(token))
     assert "No details found" in card.text
@@ -182,3 +183,28 @@ def test_changing_shelf_mid_card_is_not_undone(auth_client: TestClient, db: Sess
     auth_client.post("/scan/shelf", data={"location_id": str(second.id)}, headers=_hx(token))
     auth_client.post("/scan/save", data=fields, headers=_hx(token))
     assert f'<option value="{second.id}" selected>' in auth_client.get("/scan").text
+
+
+@respx.mock
+def test_title_search_lists_books(auth_client: TestClient) -> None:
+    token = get_csrf(auth_client, "/scan")
+    respx.get(OPEN_LIBRARY_SEARCH_URL).respond(
+        json={
+            "docs": [
+                {"title": "Dune", "author_name": ["Frank Herbert"], "isbn": [DUNE], "cover_i": 1},
+                {"title": "Dune Messiah", "author_name": ["Frank Herbert"]},
+            ]
+        }
+    )
+    page = auth_client.post("/scan/search", data={"q": "dune herbert"}, headers=_hx(token))
+    assert page.status_code == 200
+    assert f'"isbn": "{DUNE}"' in page.text  # "Use" re-runs the normal ISBN lookup
+    assert "/books/new?title=Dune%20Messiah" in page.text  # no ISBN: add by hand
+
+
+@respx.mock
+def test_title_search_no_results(auth_client: TestClient) -> None:
+    token = get_csrf(auth_client, "/scan")
+    respx.get(OPEN_LIBRARY_SEARCH_URL).respond(json={"docs": []})
+    page = auth_client.post("/scan/search", data={"q": "zzzz"}, headers=_hx(token))
+    assert "No matches" in page.text

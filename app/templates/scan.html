@@ -19,7 +19,13 @@
     <p class="camera-msg muted" id="camera-msg">Point the camera at the barcode on the back cover.</p>
   </div>
   <button type="button" id="camera-stop" class="camera-stop secondary" aria-label="Stop camera">{{ icon("x", 20) }}</button>
+  <div class="camera-controls">
+    <select id="camera-picker" aria-label="Camera" hidden></select>
+    <input type="range" id="camera-zoom" aria-label="Zoom" hidden>
+    <button type="button" id="camera-torch" class="secondary" aria-label="Torch" aria-pressed="false" hidden>{{ icon("bolt", 18) }}</button>
+  </div>
 </section>
+<p class="camera-tip muted">Hold the barcode 15–20 cm away and tap the picture to focus. Blurry? Try the zoom or another camera.</p>
 
 <form id="isbn-form" class="isbn-form" hx-post="/scan/lookup" hx-target="#scan-result" hx-indicator="#scan-result"
       hx-disabled-elt="find button">
@@ -30,6 +36,18 @@
     <button type="submit" class="secondary">Look up</button>
   </div>
 </form>
+
+<details class="title-search">
+  <summary>Barcode hidden by a price tag? Find the book by title</summary>
+  <form id="title-search-form" hx-post="/scan/search" hx-target="#scan-result" hx-disabled-elt="find button">
+    <label for="title-q" class="visually-hidden">Title and author</label>
+    <div class="search-row">
+      <input id="title-q" name="q" placeholder="Title and author, e.g. Dune Herbert" autocomplete="off" enterkeyhint="search" required minlength="2">
+      <button type="submit" class="secondary">Search</button>
+    </div>
+    <small class="muted">Tip: the ISBN is also printed on the copyright page inside the book.</small>
+  </form>
+</details>
 
 <div id="scan-result" class="scan-result" aria-live="polite"></div>
 

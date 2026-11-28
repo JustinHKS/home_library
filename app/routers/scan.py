@@ -27,7 +27,7 @@ from app.services import genres as genre_svc
 from app.services import locations as location_svc
 from app.services.genre_suggest import rank_genres
 from app.services.isbn import to_isbn13
-from app.services.lookup import lookup_isbn
+from app.services.lookup import lookup_isbn, search_titles
 from app.templating import templates
 
 router = APIRouter(prefix="/scan", dependencies=PROTECTED)
@@ -101,6 +101,18 @@ async def lookup(
         "copies": copies,
     }
     return _card(request, context)
+
+
+@router.post("/search", response_class=HTMLResponse)
+async def search(
+    request: Request, http: HttpClient, q: Annotated[str, Form()] = ""
+) -> HTMLResponse:
+    """Find a book by title/author when its barcode can't be scanned."""
+    q = " ".join(q.split())[:200]
+    results = await search_titles(http, q) if len(q) >= 2 else []
+    return templates.TemplateResponse(
+        request, "partials/scan_search.html", {"q": q, "results": results}
+    )
 
 
 @router.post("/save", response_class=HTMLResponse)

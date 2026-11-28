@@ -9,6 +9,7 @@ from sqlalchemy import (
     Dialect,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -164,3 +165,45 @@ class Book(Base):
     genre: Mapped[Genre | None] = relationship()
     location: Mapped[Location | None] = relationship()
     added_by: Mapped[User | None] = relationship()
+
+
+class RecCandidate(Base):
+    """A book we *don't* necessarily own, gathered from Open Library for recommendations.
+
+    Refreshed every couple of weeks (services/recs/pool.py); questions are answered from this
+    table, never by calling the internet.
+    """
+
+    __tablename__ = "rec_candidates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_key: Mapped[str] = mapped_column(String(40), unique=True)  # e.g. "/works/OL893415W"
+    title: Mapped[str] = mapped_column(String(500))
+    authors: Mapped[str] = mapped_column(String(500), default="")
+    year: Mapped[int | None]
+    pages: Mapped[int | None]
+    isbn13: Mapped[str | None] = mapped_column(String(13), index=True)
+    cover_url: Mapped[str | None] = mapped_column(String(300))
+    subjects: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    rating_avg: Mapped[float | None]
+    rating_count: Mapped[int] = mapped_column(Integer, default=0)
+    readers: Mapped[int] = mapped_column(Integer, default=0)  # Open Library reading-log count
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Embedding of the text below, as float32 bytes; recomputed when text_hash changes.
+    text_hash: Mapped[str | None] = mapped_column(String(64))
+    vector: Mapped[bytes | None] = mapped_column(LargeBinary)
+    vector_model: Mapped[str | None] = mapped_column(String(100))
+
+
+class BookVector(Base):
+    """Embedding of an owned book's text, for "more like this" and semantic search."""
+
+    __tablename__ = "book_vectors"
+
+    book_id: Mapped[int] = mapped_column(
+        ForeignKey("books.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(100))
+    text_hash: Mapped[str] = mapped_column(String(64))
+    vector: Mapped[bytes] = mapped_column(LargeBinary)

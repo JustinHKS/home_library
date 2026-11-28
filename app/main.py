@@ -14,7 +14,18 @@ from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.error_pages import register_error_handlers
-from app.routers import auth, books, ebooks, export, genres, invites, locations, pages, scan
+from app.routers import (
+    admin_users,
+    auth,
+    books,
+    ebooks,
+    export,
+    genres,
+    invites,
+    locations,
+    pages,
+    scan,
+)
 from app.security import add_security_headers
 from app.services.lookup import make_client
 from app.templating import templates
@@ -77,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(invites.admin_router)
+    app.include_router(admin_users.router)
     app.include_router(invites.public_router)
     app.include_router(locations.router)
     app.include_router(genres.router)

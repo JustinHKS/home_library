@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Users · {{ app_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/more">More</a></li><li>Users</li></ul></nav>
+<h1>Users</h1>
+<p class="muted">Admins can invite people, upload ebooks and manage users. <a href="/admin/invites">Invite someone</a></p>
+
+<ul class="user-list">
+  {% for user, count in users %}
+  <li>
+    <span class="who">
+      <strong>{{ user.username }}</strong>{% if user.id == current_user.id %} <small class="muted">(you)</small>{% endif %}
+      <small class="muted">{{ "Admin" if user.is_admin else "Member" }} · joined {{ user.created_at.strftime("%-d %b %Y") }} · {{ count }} book{{ '' if count == 1 else 's' }} added</small>
+    </span>
+    {% if user.id != current_user.id %}
+    <span class="row-actions">
+      {% if user.is_admin %}
+      <form method="post" action="/admin/users/{{ user.id }}/member" class="inline-form" data-confirm="Remove admin rights from {{ user.username }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link-button">Remove admin</button>
+      </form>
+      {% else %}
+      <form method="post" action="/admin/users/{{ user.id }}/admin" class="inline-form" data-confirm="Make {{ user.username }} an admin?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link-button">Make admin</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/admin/users/{{ user.id }}/delete" class="inline-form" data-confirm="Delete {{ user.username }}? Books they added are kept.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link-button danger">Delete</button>
+      </form>
+    </span>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% from "icons.html" import icon %}
+<div class="search-results scan-card">
+  {% if results %}
+  <p class="muted"><small>Tap the right book. Results from Open Library.</small></p>
+  <ul>
+    {% for r in results %}
+    <li>
+      {% if r.cover_url %}<img src="{{ r.cover_url|replace('-L.jpg', '-S.jpg') }}" alt="" class="result-thumb" referrerpolicy="no-referrer">
+      {% else %}<span class="result-thumb cover-placeholder h{{ loop.index % 6 }}"></span>{% endif %}
+      <span class="result-text">
+        <strong>{{ r.title }}</strong>
+        <small class="muted">{{ r.authors|join(", ") or "Unknown author" }}{% if r.year %} · {{ r.year }}{% endif %}</small>
+      </span>
+      {% if r.isbn13 %}
+      <button type="button" class="secondary" hx-post="/scan/lookup" hx-vals='{"isbn": "{{ r.isbn13 }}"}' hx-target="#scan-result">Use</button>
+      {% else %}
+      <a role="button" class="secondary outline" href="/books/new?title={{ r.title|urlencode }}">Add</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p><strong>No matches for “{{ q }}”.</strong> Try fewer words, or the author's surname.</p>
+  {% endif %}
+  <div class="scan-actions">
+    <a role="button" class="secondary outline" href="/books/new?title={{ q|urlencode }}">Add by hand</a>
+    <button type="button" class="secondary outline" data-scan-skip>Close</button>
+  </div>
+</div>

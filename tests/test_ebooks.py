@@ -155,6 +155,7 @@ def _upload(client: TestClient, *files: tuple[str, bytes]) -> object:
 @respx.mock
 def test_admin_upload_flow(auth_client: TestClient, db: Session) -> None:
     respx.get(OPEN_LIBRARY_URL).respond(json={})  # background enrichment finds nothing
+    respx.get(url__regex=r"https://openlibrary\.org/search\.json.*").respond(json={"docs": []})
     respx.get(url__regex=r"https://www\.googleapis\.com/.*").respond(json={"totalItems": 0})
     response = _upload(
         auth_client,

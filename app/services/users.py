@@ -58,3 +58,45 @@ def set_password(db: Session, username: str, password: str) -> None:
     validate_password(password)
     user.password_hash = hash_password(password)
     db.commit()
+
+
+def list_users_with_counts(db: Session) -> list[tuple[User, int]]:
+    """All users (admins first, then by name) with how many books each added."""
+    from sqlalchemy import func
+
+    from app.models import Book
+
+    rows = db.execute(
+        select(User, func.count(Book.id))
+        .outerjoin(Book, Book.added_by_id == User.id)
+        .group_by(User.id)
+        .order_by(User.is_admin.desc(), User.username)
+    )
+    return [(user, count) for user, count in rows]
+
+
+def _admin_count(db: Session) -> int:
+    from sqlalchemy import func
+
+    return db.scalar(select(func.count(User.id)).where(User.is_admin.is_(True))) or 0
+
+
+def set_admin(db: Session, actor: User, target: User, is_admin: bool) -> None:
+    """Grant or remove admin. You can't change your own role (no accidental lock-out), and
+    there must always be at least one admin."""
+    if target.id == actor.id:
+        raise UserError("You can't change your own admin status. Ask another admin.")
+    if not is_admin and target.is_admin and _admin_count(db) <= 1:
+        raise UserError("There must be at least one admin.")
+    target.is_admin = is_admin
+    db.commit()
+
+
+def delete_user(db: Session, actor: User, target: User) -> None:
+    """Remove an account. Their books stay (added_by becomes empty)."""
+    if target.id == actor.id:
+        raise UserError("You can't delete your own account here.")
+    if target.is_admin and _admin_count(db) <= 1:
+        raise UserError("There must be at least one admin.")
+    db.delete(target)
+    db.commit()
