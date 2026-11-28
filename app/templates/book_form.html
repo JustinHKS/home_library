@@ -21,7 +21,7 @@
 </form>
 {% endif %}
 
-<form method="post" action="{{ '/books/%d' % book.id if book else '/books' }}" novalidate>
+<form method="post" action="{{ '/books/%d' % book.id if book else '/books' }}" enctype="multipart/form-data" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# Carried over from an ISBN lookup, so they're saved with the book. #}
   <input type="hidden" name="cover_url" value="{{ form.cover_url or '' }}">
@@ -86,6 +86,21 @@
     </label>
     {{ field_error(errors, 'notes') }}
   </details>
+
+  <div class="cover-field">
+    {% if book and book.cover_path %}
+    <img src="/covers/{{ book.id }}.jpg?v={{ book.updated_at.timestamp()|int }}" alt="Current cover" class="cover-thumb">
+    {% endif %}
+    <div>
+      <label>{{ "Replace cover photo" if book and book.cover_path else "Cover photo" }} <small class="muted">optional; take a photo or pick one</small>
+        <input type="file" name="cover_file" accept="image/*">
+      </label>
+      {% if form.cover_url and not (book and book.cover_path) %}<small class="muted">A cover from the lookup will be saved automatically.</small>{% endif %}
+      {% if book and book.cover_path %}
+      <label class="checkbox"><input type="checkbox" name="remove_cover" value="1"> Remove cover</label>
+      {% endif %}
+    </div>
+  </div>
 
   <div class="sticky-actions">
     {% if book %}

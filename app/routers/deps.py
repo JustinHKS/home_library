@@ -3,12 +3,13 @@
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, Request
+from fastapi import BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.auth import require_user, verify_csrf
 from app.db import get_db
-from app.models import Location
+from app.models import Book, Location
+from app.services.covers import cache_cover
 
 Db = Annotated[Session, Depends(get_db)]
 
@@ -41,3 +42,17 @@ def http_client(request: Request) -> httpx.AsyncClient:
 
 
 HttpClient = Annotated[httpx.AsyncClient, Depends(http_client)]
+
+
+def schedule_cover_download(background: BackgroundTasks, request: Request, book: Book) -> None:
+    """Queue a cover download for a just-saved book, if it has a cover URL and no image yet."""
+    if book.cover_url_source and not book.cover_path:
+        state = request.app.state
+        background.add_task(
+            cache_cover,
+            state.sessionmaker,
+            state.http,
+            state.settings.data_dir,
+            book.id,
+            book.cover_url_source,
+        )

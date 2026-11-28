@@ -9,10 +9,16 @@ from sqlalchemy.orm import Session
 from app.models import Book, User
 from app.services import genres, locations
 from app.services.lookup import GOOGLE_BOOKS_URL, OPEN_LIBRARY_URL
-from tests.conftest import get_csrf
+from tests.conftest import get_csrf, make_image
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DUNE = "9780441172719"
+
+
+def _mock_cover_host() -> respx.Route:
+    return respx.get(url__regex=r"https://covers\.openlibrary\.org/.*").respond(
+        content=make_image(), headers={"content-type": "image/jpeg"}
+    )
 
 
 def _ol(isbn: str) -> dict[str, object]:
@@ -70,6 +76,7 @@ def test_lookup_shows_confirm_card_then_save(
     token = get_csrf(auth_client, "/scan")
     auth_client.post("/scan/shelf", data={"location_id": str(loc.id)}, headers=_hx(token))
     respx.get(OPEN_LIBRARY_URL).respond(json=_ol(DUNE))
+    cover_route = _mock_cover_host()
 
     card = auth_client.post("/scan/lookup", data={"isbn": DUNE}, headers=_hx(token))
     assert card.status_code == 200
@@ -97,6 +104,11 @@ def test_lookup_shows_confirm_card_then_save(
     assert book.genre is not None and book.genre.name == "Science Fiction"
     assert book.cover_url_source and "covers.openlibrary.org" in book.cover_url_source
     assert "Science fiction" in book.subjects
+    # The cover was downloaded in a background task after the response.
+    assert cover_route.called
+    db.refresh(book)
+    assert book.cover_path == f"{book.id}.jpg"
+    assert auth_client.get(f"/covers/{book.id}.jpg").headers["content-type"] == "image/jpeg"
 
 
 @respx.mock
@@ -105,6 +117,7 @@ def test_other_genre_overrides_chip(auth_client: TestClient, db: Session) -> Non
     poetry = next(g for g in genres.list_genres(db) if g.name == "Poetry")
     token = get_csrf(auth_client, "/scan")
     respx.get(OPEN_LIBRARY_URL).respond(json=_ol(DUNE))
+    _mock_cover_host()
     fields = _hidden_fields(
         auth_client.post("/scan/lookup", data={"isbn": DUNE}, headers=_hx(token)).text
     )
@@ -119,6 +132,7 @@ def test_duplicate_warning_on_card(auth_client: TestClient, db: Session) -> None
     db.commit()
     token = get_csrf(auth_client, "/scan")
     respx.get(OPEN_LIBRARY_URL).respond(json=_ol(DUNE))
+    _mock_cover_host()
     card = auth_client.post("/scan/lookup", data={"isbn": DUNE}, headers=_hx(token))
     assert "You already have 1 copy" in card.text and "1 with no location" in card.text
     fields = _hidden_fields(card.text)

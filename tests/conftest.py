@@ -1,3 +1,4 @@
+import io
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -88,3 +89,13 @@ def login(client: TestClient, username: str = "alice", password: str = TEST_PASS
 def auth_client(client: TestClient, user: User) -> TestClient:
     login(client)
     return client
+
+
+def make_image(width: int = 300, height: int = 450, fmt: str = "JPEG", mode: str = "RGB") -> bytes:
+    """A small valid image, generated in memory."""
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    color = (30, 90, 160, 255) if mode == "RGBA" else (30, 90, 160)
+    Image.new(mode, (width, height), color[: len(mode)]).save(buffer, fmt)
+    return buffer.getvalue()

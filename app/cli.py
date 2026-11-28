@@ -5,9 +5,11 @@ python -m app.cli set-password alice
 python -m app.cli list-users
 python -m app.cli delete-user alice
 python -m app.cli seed-genres
+python -m app.cli fetch-covers   # retry covers that failed to download
 """
 
 import argparse
+import asyncio
 import getpass
 import sys
 from collections.abc import Callable, Sequence
@@ -15,11 +17,13 @@ from collections.abc import Callable, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.errors import UserError
-from app.models import User
+from app.models import Book, User
+from app.services.covers import cache_cover
 from app.services.genres import seed_default_genres
+from app.services.lookup import make_client
 from app.services.users import create_user, get_user, set_password
 
 
@@ -43,6 +47,26 @@ def list_users(db: Session) -> list[str]:
     return [f"{u.username}{' (admin)' if u.is_admin else ''}" for u in users]
 
 
+async def fetch_missing_covers(
+    session_factory: Callable[[], Session], settings: Settings
+) -> tuple[int, int]:
+    """Download covers for books that have a cover URL but no stored image. (ok, failed)"""
+    with session_factory() as db:
+        pending = list(
+            db.execute(
+                select(Book.id, Book.cover_url_source).where(
+                    Book.cover_url_source.is_not(None), Book.cover_path.is_(None)
+                )
+            )
+        )
+    ok = 0
+    async with make_client() as client:
+        for book_id, url in pending:
+            if await cache_cover(session_factory, client, settings.data_dir, book_id, url):  # type: ignore[arg-type]
+                ok += 1
+    return ok, len(pending) - ok
+
+
 def main(
     argv: Sequence[str] | None = None,
     session_factory: Callable[[], Session] | None = None,
@@ -54,10 +78,16 @@ def main(
         sub.add_parser(name).add_argument("username")
     sub.add_parser("list-users")
     sub.add_parser("seed-genres")
+    sub.add_parser("fetch-covers")
     args = parser.parse_args(argv)
 
+    settings = get_settings()
     if session_factory is None:
-        session_factory = make_sessionmaker(make_engine(get_settings()))
+        session_factory = make_sessionmaker(make_engine(settings))
+    if args.command == "fetch-covers":
+        ok, failed = asyncio.run(fetch_missing_covers(session_factory, settings))
+        print(f"Downloaded {ok} covers; {failed} failed.")
+        return 0
 
     try:
         with session_factory() as db:

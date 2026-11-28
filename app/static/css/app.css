@@ -351,3 +351,10 @@ img.scan-cover { padding: 0; background: var(--hairline); }
   .scan-actions { grid-template-columns: auto auto auto; justify-content: start; }
   .scan-actions .scan-save { grid-column: auto; }
 }
+
+/* ---- Cover upload ------------------------------------------------------------------------- */
+.cover-field { display: flex; gap: 0.9rem; align-items: flex-start; margin: 1rem 0; }
+.cover-field > div { flex: 1; }
+.cover-thumb { width: 4.5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.3rem; }
+.cover-field input[type="file"] { font-size: 0.9rem; }
+.cover-field .checkbox { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }

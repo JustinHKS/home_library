@@ -7,14 +7,21 @@ The camera runs in the browser (static/js/scan.js). It submits the decoded ISBN 
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request, status
+from fastapi import APIRouter, BackgroundTasks, Form, Request, status
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 
 from app.auth import CurrentUser
 from app.models import Book, Location, User, utcnow
 from app.routers.books import FORM_FIELDS, form_from_lookup
-from app.routers.deps import PROTECTED, Db, HttpClient, remember_location, remembered_location
+from app.routers.deps import (
+    PROTECTED,
+    Db,
+    HttpClient,
+    remember_location,
+    remembered_location,
+    schedule_cover_download,
+)
 from app.services import books as book_svc
 from app.services import genres as genre_svc
 from app.services import locations as location_svc
@@ -96,7 +103,9 @@ async def lookup(
 
 
 @router.post("/save", response_class=HTMLResponse)
-async def save(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
+async def save(
+    request: Request, db: Db, user: CurrentUser, background: BackgroundTasks
+) -> HTMLResponse:
     raw = await request.form()
     form = {name: str(raw.get(name, "")) for name in FORM_FIELDS}
     # A genre picked from "Other genre…" wins over the suggestion chips.
@@ -109,7 +118,8 @@ async def save(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
 
     book = book_svc.create_book(db, data, user)
     remember_location(request, book.location_id)
+    schedule_cover_download(background, request, book)
     response = _card(request, {"state": "saved", "book": book, "recent": _recent(db, user)})
-    # scan.js listens for this to resume scanning; the cover download hooks in here in M6.
+    # scan.js listens for this to resume scanning.
     response.headers["HX-Trigger"] = "scan:saved"
     return response
