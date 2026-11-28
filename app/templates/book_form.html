@@ -5,6 +5,22 @@
 {% block content %}
 <h1>{{ "Edit book" if book else "Add a book" }}</h1>
 
+{% if not book %}
+<form method="get" action="/books/new" class="lookup-form">
+  <input type="hidden" name="lookup" value="1">
+  <label for="lookup-isbn">Look up by ISBN <small class="muted">fills in the details for you</small></label>
+  <div class="search-row">
+    <input id="lookup-isbn" name="isbn" value="{{ form.isbn or '' }}" inputmode="numeric"
+           placeholder="978…" autocomplete="off" enterkeyhint="search">
+    <button type="submit" class="secondary">Look up</button>
+  </div>
+  {% if lookup_status %}
+  <p class="flash flash-{{ 'success' if lookup_status[0] == 'found' else ('error' if lookup_status[0] == 'error' else 'info') }}" role="status">{{ lookup_status[1] }}</p>
+  {% endif %}
+  <p class="muted lookup-hint">Or <a href="/scan">scan the barcode</a>{% if lookup_status %}{% else %}, or fill in the form below{% endif %}.</p>
+</form>
+{% endif %}
+
 <form method="post" action="{{ '/books/%d' % book.id if book else '/books' }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {# Carried over from an ISBN lookup, so they're saved with the book. #}

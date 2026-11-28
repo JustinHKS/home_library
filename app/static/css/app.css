@@ -263,3 +263,9 @@ button, [role="button"], input[type="submit"] { min-height: 2.9rem; }
   .book-detail > .cover { grid-row: 1 / span 8; max-width: none; margin: 0; }
   .book-detail h1, .book-detail .byline { text-align: left; }
 }
+
+/* ---- Add page lookup ---------------------------------------------------------------------- */
+.lookup-form { padding-bottom: 1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--hairline); }
+.lookup-form .search-row button { margin: 0; width: auto; flex: 0 0 auto; }
+.lookup-form .flash { margin: 0.75rem 0 0; }
+.lookup-hint { font-size: 0.85rem; margin: 0.6rem 0 0; }

@@ -1,5 +1,7 @@
 """FastAPI application factory."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -12,6 +14,7 @@ from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.routers import auth, books, genres, invites, locations, pages
+from app.services.lookup import make_client
 from app.templating import templates
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -19,7 +22,17 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # One shared HTTP client (connection pooling) for book lookups and cover downloads.
+        async with make_client() as client:
+            app.state.http = client
+            yield
+
+    app = FastAPI(
+        title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
 
     engine = make_engine(settings)
     app.state.settings = settings

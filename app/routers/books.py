@@ -7,10 +7,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.auth import CurrentUser
 from app.models import Book
-from app.routers.deps import PROTECTED, Db, remember_location, remembered_location
+from app.routers.deps import PROTECTED, Db, HttpClient, remember_location, remembered_location
 from app.services import books as svc
 from app.services import genres as genre_svc
 from app.services import locations as location_svc
+from app.services.genre_suggest import suggest_genre
+from app.services.isbn import to_isbn13
+from app.services.lookup import BookLookup, lookup_isbn
 from app.templating import flash, templates
 
 router = APIRouter(dependencies=PROTECTED)
@@ -74,8 +77,10 @@ def library(
 def _form_page(
     request: Request, db: Db, form: dict[str, str], *, book: Book | None = None,
     errors: dict[str, str] | None = None, copies: list[Book] | None = None, status_code: int = 200,
+    lookup_status: tuple[str, str] | None = None,
 ) -> HTMLResponse:  # fmt: skip
     context = {
+        "lookup_status": lookup_status,
         "active": "edit" if book else "add",
         "form": form,
         "book": book,
@@ -86,11 +91,48 @@ def _form_page(
     return templates.TemplateResponse(request, "book_form.html", context, status_code=status_code)
 
 
+def form_from_lookup(db: Db, found: BookLookup) -> dict[str, str]:
+    """Pre-fill the book form from a lookup result, with a genre suggested from the subjects."""
+    genre = suggest_genre(found.subjects, genre_svc.list_genres(db))
+    return {
+        "isbn": found.isbn13,
+        "title": found.title,
+        "authors": ", ".join(found.authors),
+        "publisher": found.publisher or "",
+        "year": str(found.year or ""),
+        "genre_id": str(genre.id) if genre else "",
+        "cover_url": found.cover_url or "",
+        "subjects": ", ".join(found.subjects),
+        "description": found.description,
+    }
+
+
 @router.get("/books/new", response_class=HTMLResponse)
-def new_form(request: Request, db: Db, isbn: str = "", title: str = "") -> HTMLResponse:
+async def new_form(
+    request: Request,
+    db: Db,
+    http: HttpClient,
+    isbn: str = "",
+    title: str = "",
+    lookup: bool = False,
+) -> HTMLResponse:
     location = remembered_location(request, db)
-    form = {"isbn": isbn, "title": title, "location_id": str(location.id) if location else ""}
-    return _form_page(request, db, form)
+    form = {"isbn": isbn, "title": title}
+    lookup_status = None
+    if lookup and isbn:
+        isbn13 = to_isbn13(isbn)
+        if isbn13 is None:
+            lookup_status = ("error", "That isn't a valid ISBN. Check the digits and try again.")
+        elif found := await lookup_isbn(
+            http, isbn13, request.app.state.settings.google_books_api_key
+        ):
+            form = form_from_lookup(db, found)
+            lookup_status = ("found", f"Found on {found.source}. Check the details and save.")
+        else:
+            form["isbn"] = isbn13
+            lookup_status = ("missing", "No details found for that ISBN. Fill them in below.")
+    form["location_id"] = str(location.id) if location else ""
+    return _form_page(request, db, form, lookup_status=lookup_status)
 
 
 @router.post("/books", response_model=None)

@@ -11,7 +11,10 @@ from app.models import Book, Genre
 DEFAULT_GENRES: list[tuple[str, str]] = [
     ("Fiction", "fiction, novel, literary fiction, short stories, classics"),
     ("Mystery & Thriller", "mystery, detective, crime, thriller, suspense, espionage, murder"),
-    ("Science Fiction", "science fiction, sci-fi, dystopia, space opera, cyberpunk, time travel"),
+    (
+        "Science Fiction",
+        "science fiction, sci-fi, scifi, dystopia, dystopian, space opera, cyberpunk, time travel",
+    ),
     ("Fantasy", "fantasy, magic, dragons, wizards, epic fantasy, mythology"),
     ("Romance", "romance, love stories"),
     ("Historical Fiction", "historical fiction"),

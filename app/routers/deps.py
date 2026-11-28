@@ -2,6 +2,7 @@
 
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
@@ -32,3 +33,11 @@ def remember_location(request: Request, location_id: int | None) -> None:
 def remembered_location(request: Request, db: Session) -> Location | None:
     location_id = request.session.get(_LOCATION_KEY)
     return db.get(Location, location_id) if isinstance(location_id, int) else None
+
+
+def http_client(request: Request) -> httpx.AsyncClient:
+    client: httpx.AsyncClient = request.app.state.http
+    return client
+
+
+HttpClient = Annotated[httpx.AsyncClient, Depends(http_client)]
