@@ -6,14 +6,15 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import auth, books, genres, invites, locations, pages, scan
+from app.error_pages import register_error_handlers
+from app.routers import auth, books, export, genres, invites, locations, pages, scan
 from app.services.lookup import make_client
 from app.templating import templates
 
@@ -59,11 +60,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return RedirectResponse(login_url, status_code=status.HTTP_303_SEE_OTHER)
 
+    register_error_handlers(app)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        # Browsers ask for /favicon.ico regardless of <link rel="icon">.
+        return FileResponse(STATIC_DIR / "icons" / "favicon-32.png", media_type="image/png")
 
     app.include_router(auth.router)
     app.include_router(invites.admin_router)
@@ -72,5 +79,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(genres.router)
     app.include_router(books.router)
     app.include_router(scan.router)
+    app.include_router(export.router)
     app.include_router(pages.router)
     return app

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="empty-state error-page">
+  <p class="error-code">{{ status_code }}</p>
+  <h1>{{ heading }}</h1>
+  <p>{{ message }}</p>
+  <div class="actions">
+    <a href="/" role="button">Go to the library</a>
+  </div>
+</section>
+{% endblock %}

@@ -40,3 +40,32 @@ document.addEventListener("click", (event) => {
   panel.hidden = !panel.hidden;
   button.setAttribute("aria-expanded", String(!panel.hidden));
 });
+
+// htmx only swaps 2xx responses by default. Our partials use 400/409/422 for "fix this and
+// try again" cards (e.g. a scan that fails validation), so show those too.
+if (window.htmx) {
+  window.htmx.config.responseHandling = [
+    { code: "204", swap: false },
+    { code: "[23]..", swap: true },
+    { code: "(400|409|422)", swap: true, error: false },
+    { code: "[45]..", swap: false, error: true },
+  ];
+}
+
+// Any other failed htmx request (offline, server error) shows a notice instead of nothing.
+function showNotice(text) {
+  let notice = document.getElementById("htmx-notice");
+  if (!notice) {
+    notice = document.createElement("p");
+    notice.id = "htmx-notice";
+    notice.className = "flash flash-error toast";
+    notice.setAttribute("role", "alert");
+    document.body.appendChild(notice);
+  }
+  notice.textContent = text;
+  notice.hidden = false;
+  clearTimeout(notice._timer);
+  notice._timer = setTimeout(() => { notice.hidden = true; }, 5000);
+}
+document.addEventListener("htmx:responseError", () => showNotice("Something went wrong. Please try again."));
+document.addEventListener("htmx:sendError", () => showNotice("Can't reach the library. Check your connection."));

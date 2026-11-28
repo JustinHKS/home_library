@@ -30,6 +30,9 @@ def _pop_flashes(request: Request) -> list[list[str]]:
 
 
 def _common_context(request: Request) -> dict[str, Any]:
+    if "session" not in request.scope:
+        # The 500 handler runs outside SessionMiddleware: render without session features.
+        return {"csrf_token": "", "current_user": None, "flashes": []}
     return {
         "csrf_token": csrf_token(request),
         "current_user": getattr(request.state, "user", None),

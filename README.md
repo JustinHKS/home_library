@@ -4,7 +4,7 @@ A self-hosted catalog for physical books. Scan ISBN barcodes with your phone, or
 genre and shelf, and reach it from any browser through a Cloudflare Tunnel. Built with FastAPI, SQLite, Jinja and
 htmx, and runs in Docker on a Raspberry Pi.
 
-> **Status:** early development (milestone 6 of 11 done).
+> **Status:** milestones 0–7 done: a complete catalog for physical books. Next: Raspberry Pi deployment.
 
 ## Quick start (development)
 
@@ -40,7 +40,7 @@ uv run pre-commit install          # run lint and secret scanning on every commi
 - [x] M4 ISBN lookup (Open Library, Google Books fallback) and genre suggestion
 - [x] M5 Phone barcode scanning
 - [x] M6 Cover caching and cover photo upload
-- [ ] M7 CSV export and polish
+- [x] M7 CSV export, error pages, home-screen icon
 - [ ] M8 Raspberry Pi deployment and backups
 - [ ] M9 Ebooks (EPUB upload and download)
 - [ ] M10 Reading recommendations
