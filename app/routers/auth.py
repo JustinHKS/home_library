@@ -58,8 +58,11 @@ def login(
             request, "login.html", context, status_code=status.HTTP_401_UNAUTHORIZED
         )
 
+    # The username limit is cleared. The IP limit only gives back this successful attempt:
+    # resetting it would let anyone with a valid account log in between guesses to bypass it,
+    # while counting successes would lock out a household sharing one address.
     limiter.reset(key)
-    ip_limiter.reset(ip)
+    ip_limiter.refund(ip)
     log_in(request, user)
     return RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
 

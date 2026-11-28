@@ -11,7 +11,7 @@
   {% if book.is_ebook %}
   <div class="where ebook-box">
     {{ icon("ebook", 20) }}
-    <span>eBook{% if book.ebook_size %} · {{ (book.ebook_size / 1048576)|round(1) }} MB{% endif %}</span>
+    <span>eBook · {{ book.ebook_extension|upper }}{% if book.ebook_size %} · {{ (book.ebook_size / 1048576)|round(1) }} MB{% endif %}</span>
   </div>
   <div class="ebook-actions">
     <a role="button" href="/books/{{ book.id }}/download" download>{{ icon("download", 18) }} Download</a>

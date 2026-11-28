@@ -1,0 +1,28 @@
+{% from "icons.html" import icon %}
+{% if too_many %}<p class="form-error" role="alert">Upload at most {{ too_many }} files at a time.</p>{% endif %}
+{% if no_files %}<p class="form-error" role="alert">Choose at least one ebook file.</p>{% endif %}
+{% if summary %}
+<div class="upload-summary {{ 'ok' if summary.added and not summary.failed else ('warn' if summary.failed else 'info') }}" role="status">
+  <p><strong>{{ icon("check", 18) if summary.added else icon("alert", 18) }}
+    Done: added {{ summary.added }} ebook{{ '' if summary.added == 1 else 's' }}</strong>
+    {% if summary.duplicates %} · {{ summary.duplicates }} already in your library{% endif %}
+    {% if summary.failed %} · {{ summary.failed }} couldn't be read{% endif %}</p>
+  {% if summary.added %}<p class="muted"><small>Covers and missing details are filled in over the next minute.
+    <a href="/library?format=ebook">See your ebooks</a></small></p>{% endif %}
+</div>
+{% endif %}
+{% if results %}
+<ul class="upload-results">
+  {% for r in results %}
+  <li class="{{ 'ok' if r.book else ('dup' if r.duplicate_of else 'bad') }}">
+    {% if r.book %}{{ icon("check", 18) }} <a href="/books/{{ r.book.id }}">{{ r.book.title }}</a>
+      <small class="muted">{{ r.book.authors or "Unknown author" }} · {{ r.book.ebook_extension|upper }}</small>
+    {% elif r.duplicate_of %}{{ icon("alert", 18) }} <span>{{ r.filename }}</span>
+      <small class="muted">Already in the library as <a href="/books/{{ r.duplicate_of.id }}">{{ r.duplicate_of.title }}</a></small>
+    {% else %}{{ icon("x", 18) }} <span>{{ r.filename }}</span>
+      <small class="form-error">{{ r.error }}</small>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

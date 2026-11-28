@@ -4,31 +4,22 @@
 {% block content %}
 <h1>Upload ebooks</h1>
 
-{% if results %}
-<ul class="upload-results">
-  {% for r in results %}
-  <li class="{{ 'ok' if r.book else ('dup' if r.duplicate_of else 'bad') }}">
-    {% if r.book %}{{ icon("check", 18) }} <a href="/books/{{ r.book.id }}">{{ r.book.title }}</a>
-      <small class="muted">{{ r.book.authors or "Unknown author" }}</small>
-    {% elif r.duplicate_of %}{{ icon("alert", 18) }} <span>{{ r.filename }}</span>
-      <small class="muted">Already in the library as <a href="/books/{{ r.duplicate_of.id }}">{{ r.duplicate_of.title }}</a></small>
-    {% else %}{{ icon("x", 18) }} <span>{{ r.filename }}</span>
-      <small class="form-error">{{ r.error }}</small>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% set added = results|selectattr("book")|list %}
-{% if added %}<p class="muted">Added {{ added|length }}. Missing details and covers are filled in from the ISBN in the background.</p>{% endif %}
-{% endif %}
-{% if no_files %}<p class="form-error" role="alert">Choose at least one .epub file.</p>{% endif %}
-
-<form method="post" action="/ebooks/upload" enctype="multipart/form-data" class="upload-form">
+<form method="post" action="/ebooks/upload" enctype="multipart/form-data" class="upload-form" data-upload
+      hx-post="/ebooks/upload" hx-encoding="multipart/form-data" hx-target="#upload-results"
+      hx-disabled-elt="find button, find input[type=file]">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>EPUB files <small class="muted">up to 20 at a time, 95 MB each</small>
-    <input type="file" name="files" accept=".epub,application/epub+zip" multiple required>
+  <label>Ebook files <small class="muted">EPUB, PDF, MOBI or AZW3 · up to {{ max_files }} at a time, 95 MB each</small>
+    <input type="file" name="files" accept="{{ accept }}" multiple required>
   </label>
-  <p class="muted"><small>Title, author, ISBN and cover are read from each file.</small></p>
+  <p class="muted"><small>Title, author, ISBN and cover are read from each file. Files already in the library are skipped.</small></p>
+  <div class="upload-progress" hidden>
+    <progress value="0" max="100"></progress>
+    <p class="muted upload-status" aria-live="polite">Uploading…</p>
+  </div>
   <button type="submit">{{ icon("plus", 18) }} Upload</button>
 </form>
+
+<div id="upload-results" class="upload-results-slot">
+  {% include "partials/upload_results.html" %}
+</div>
 {% endblock %}

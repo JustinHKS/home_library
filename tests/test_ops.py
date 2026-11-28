@@ -104,3 +104,54 @@ def test_cloudflare_header_ignored_unless_trusted(app: FastAPI, user: User) -> N
         for i in range(20):
             _attempt(client, token, f"user{i}", f"10.0.0.{i}")  # spoofed, ignored → same client
         assert _attempt(client, token, "other", "10.0.0.99") == 429
+
+
+def test_ebooks_are_mirrored_once_not_per_backup(app: FastAPI) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    data_dir = app.state.settings.data_dir
+    (data_dir / "ebooks").mkdir(exist_ok=True)
+    (data_dir / "ebooks" / "1.epub").write_bytes(b"PK" + b"x" * 100)
+    (data_dir / "ebooks" / "2.pdf.tmp").write_bytes(b"half-written")
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    first = create_backup(data_dir, now=start)
+    second = create_backup(data_dir, now=start + timedelta(days=1))
+    mirror = data_dir / "backups" / "ebooks"
+    assert (first.ebooks_added, second.ebooks_added) == (1, 0)
+    assert sorted(p.name for p in mirror.iterdir()) == ["1.epub"]  # .tmp skipped
+    assert not list((data_dir / "backups").glob("ebooks-*.tar"))
+    # Deleting the original keeps the backed-up copy.
+    (data_dir / "ebooks" / "1.epub").unlink()
+    assert (mirror / "1.epub").read_bytes().startswith(b"PK")
+
+
+def test_successful_login_does_not_use_up_the_ip_limit(app: FastAPI, user: User) -> None:
+    with TestClient(app) as client:
+        for _ in range(25):
+            token = get_csrf(client)
+            data = {"username": "alice", "password": TEST_PASSWORD, "csrf_token": token}
+            assert client.post("/login", data=data, follow_redirects=False).status_code == 303
+            client.cookies.clear()
+
+
+def test_reused_book_id_keeps_the_deleted_ebooks_backup(app: FastAPI) -> None:
+    from app.services.backup import mirror_ebooks
+
+    data_dir = app.state.settings.data_dir
+    (data_dir / "ebooks").mkdir(exist_ok=True)
+    original = data_dir / "ebooks" / "10.epub"
+    original.write_bytes(b"PK-old-book")
+    mirror_ebooks(data_dir)
+    original.unlink()  # the book is deleted...
+    original.write_bytes(b"PK-new-book")  # ...and a new upload reuses id 10 (same size!)
+    mirror_ebooks(data_dir, stamp="20260102-000000")
+    mirror = data_dir / "backups" / "ebooks"
+    assert (mirror / "10.epub").read_bytes() == b"PK-new-book"
+    assert (mirror / "10.epub.replaced-20260102-000000").read_bytes() == b"PK-old-book"
+
+
+def test_backup_cli_rejects_keep_zero(app: FastAPI, capsys: pytest.CaptureFixture[str]) -> None:
+    from app.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["backup", "--keep", "0"], session_factory=app.state.sessionmaker)

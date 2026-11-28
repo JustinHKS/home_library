@@ -278,11 +278,11 @@ def delete(request: Request, db: Db, user: CurrentUser, book_id: int) -> Redirec
     book = _get(db, book_id)
     if book.is_ebook and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins can delete ebooks")
-    title, book_id, was_ebook = book.title, book.id, book.is_ebook
+    title, book_id, was_ebook, ext = book.title, book.id, book.is_ebook, book.ebook_extension
     svc.delete_book(db, book)
     data_dir = request.app.state.settings.data_dir
     covers.delete_cover(data_dir, book_id)
     if was_ebook:
-        ebooks.delete_ebook_file(data_dir, book_id)
+        ebooks.delete_ebook_file(data_dir, book_id, ext)
     flash(request, f"Deleted “{title}”.")
     return RedirectResponse("/library", status_code=status.HTTP_303_SEE_OTHER)

@@ -15,6 +15,7 @@ Uploads are untrusted, so:
 import posixpath
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from io import BytesIO
 from urllib.parse import unquote
@@ -64,8 +65,12 @@ def _read(zf: zipfile.ZipFile, name: str, limit: int) -> bytes:
         raise EpubError(f"The EPUB is missing {name}.") from None
     if info.file_size > limit:
         raise EpubError("The EPUB contains a file that is too large.")
-    with zf.open(info) as fh:
-        data = fh.read(limit + 1)  # don't trust the header's size alone
+    try:
+        with zf.open(info) as fh:
+            data = fh.read(limit + 1)  # don't trust the header's size alone
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError):
+        # Corrupt data / bad CRC, encrypted entries, or an unsupported compression method.
+        raise EpubError("The EPUB is damaged or encrypted and can't be read.") from None
     if len(data) > limit:
         raise EpubError("The EPUB contains a file that is too large.")
     return data
@@ -139,7 +144,7 @@ def _cover_href(opf: Element) -> str | None:
 def parse_epub(data: bytes) -> EpubMeta:
     try:
         zf = zipfile.ZipFile(BytesIO(data))
-    except (zipfile.BadZipFile, ValueError):
+    except (zipfile.BadZipFile, ValueError, NotImplementedError, OSError, EOFError):
         raise EpubError("That file isn't an EPUB (it isn't a zip archive).") from None
     with zf:
         infos = zf.infolist()

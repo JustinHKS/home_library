@@ -108,7 +108,7 @@
     if (torchBtn) torchBtn.hidden = !caps.torch;
   }
 
-  async function start(deviceId) {
+  async function start(deviceId, autoSwitch = true) {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setState("unsupported", "The camera needs a secure (https) connection. Type the ISBN below instead.");
       return;
@@ -135,7 +135,7 @@
       } catch (err) {
         if (!chosen || !["OverconstrainedError", "NotFoundError", "NotReadableError"].includes(err.name)) throw err;
         storage.set(DEVICE_KEY, ""); // remembered camera is gone: fall back to any rear camera
-        return start("");
+        return start("", false); // and don't switch back to the camera that just failed
       }
       setState("running");
       storage.set(AUTOSTART_KEY, "1");
@@ -146,9 +146,9 @@
       let activeId = chosen;
       try { activeId = controls.streamVideoSettingsGet?.().deviceId || chosen; } catch { /* older browsers */ }
       fillPicker(cams, activeId);
-      if (!chosen && cams.length > 1 && cams[0].deviceId && cams[0].deviceId !== activeId) {
+      if (autoSwitch && !chosen && cams.length > 1 && cams[0].deviceId && cams[0].deviceId !== activeId) {
         storage.set(DEVICE_KEY, cams[0].deviceId);
-        return start(cams[0].deviceId);
+        return start(cams[0].deviceId, false);
       }
     } catch (err) {
       const denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");

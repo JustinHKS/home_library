@@ -36,8 +36,9 @@
 <form method="post" action="/account/dropbox/folder" class="folder-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Folder your e-reader syncs from
-    <input name="folder" value="{{ folder }}" required autocapitalize="none" autocomplete="off">
+    <input name="folder" value="{{ folder }}" required autocapitalize="none" autocomplete="off"{% if folder_error %} aria-invalid="true"{% endif %}>
   </label>
+  {% if folder_error %}<small class="form-error" role="alert">{{ folder_error }}</small>{% endif %}
   <small class="muted">Examples: Kobo <code>/Apps/Rakuten Kobo</code>, KOReader: any folder you chose.</small>
   <button type="submit" class="secondary">Save folder</button>
 </form>

@@ -157,10 +157,15 @@ class Book(Base):
     ebook_filename: Mapped[str | None] = mapped_column(String(255))  # original upload name
     ebook_size: Mapped[int | None]
     ebook_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    ebook_ext: Mapped[str | None] = mapped_column(String(8))  # "pdf", "mobi"…; None = "epub"
 
     @property
     def is_ebook(self) -> bool:
         return self.format == EBOOK
+
+    @property
+    def ebook_extension(self) -> str:
+        return self.ebook_ext or "epub"
 
     genre: Mapped[Genre | None] = relationship()
     location: Mapped[Location | None] = relationship()

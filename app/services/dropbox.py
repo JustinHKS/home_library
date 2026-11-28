@@ -16,6 +16,7 @@ import json
 import re
 import secrets
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlencode
 
 import httpx
@@ -112,6 +113,17 @@ async def _post(client: httpx.AsyncClient, url: str, **kwargs: object) -> httpx.
         raise DropboxError("Couldn't reach Dropbox. Try again in a moment.") from None
 
 
+def _json(response: httpx.Response) -> dict[str, Any]:
+    """The response body as a JSON object; a malformed body is a Dropbox problem, not a crash."""
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise DropboxError("Dropbox sent an unexpected reply. Try again in a moment.")
+    return data
+
+
 async def exchange_code(
     client: httpx.AsyncClient,
     app_key: str,
@@ -134,7 +146,7 @@ async def exchange_code(
     )
     if response.status_code != 200:
         raise DropboxError("Dropbox didn't accept the sign-in. Please try connecting again.")
-    refresh = response.json().get("refresh_token")
+    refresh = _json(response).get("refresh_token")
     if not refresh:
         raise DropboxError("Dropbox didn't grant offline access. Please try again.")
     return str(refresh)
@@ -153,15 +165,24 @@ async def access_token(
         raise DropboxAuthError("Your Dropbox link has expired. Please reconnect.")
     if response.status_code != 200:
         raise DropboxError("Dropbox is having trouble right now. Try again in a moment.")
-    return str(response.json()["access_token"])
+    token = _json(response).get("access_token")
+    if not token:
+        raise DropboxError("Dropbox sent an unexpected reply. Try again in a moment.")
+    return str(token)
 
 
 async def account_name(client: httpx.AsyncClient, token: str) -> str:
     response = await _post(client, ACCOUNT_URL, headers={"Authorization": f"Bearer {token}"})
     if response.status_code != 200:
         return "Dropbox account"
-    data = response.json()
-    name = (data.get("name") or {}).get("display_name") or "Dropbox account"
+    try:
+        data = _json(response)
+    except DropboxError:
+        return "Dropbox account"
+    name_info = data.get("name")
+    name = (name_info.get("display_name") if isinstance(name_info, dict) else None) or (
+        "Dropbox account"
+    )
     email = data.get("email")
     return f"{name} ({email})" if email else str(name)
 
@@ -199,4 +220,7 @@ async def upload(
         raise DropboxError("Your Dropbox is full.")
     if response.status_code != 200:
         raise DropboxError("Dropbox couldn't save the file. Check the folder in your settings.")
-    return str(response.json().get("path_display") or path)
+    try:
+        return str(_json(response).get("path_display") or path)
+    except DropboxError:
+        return path  # the upload itself succeeded

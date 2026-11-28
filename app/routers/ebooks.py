@@ -1,6 +1,7 @@
 """Ebooks: upload (admins), download, and "Send to my Dropbox" with per-user Dropbox linking."""
 
 import secrets
+from functools import partial
 from typing import Annotated
 
 import anyio
@@ -16,6 +17,7 @@ from app.routers.deps import PROTECTED, Db, HttpClient
 from app.services import books as book_svc
 from app.services import dropbox
 from app.services import ebooks as svc
+from app.services.ebook_formats import ACCEPT, FORMATS
 from app.templating import flash, templates
 
 router = APIRouter(dependencies=PROTECTED)
@@ -40,7 +42,17 @@ def _ebook(db: Db, book_id: int) -> Book:
 
 @router.get("/ebooks/upload", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
 def upload_form(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "ebook_upload.html", {"active": "add"})
+    context = {"active": "add", "accept": ACCEPT, "max_files": MAX_FILES_PER_UPLOAD}
+    return templates.TemplateResponse(request, "ebook_upload.html", context)
+
+
+def _upload_response(request: Request, status_code: int = 200, **context: object) -> HTMLResponse:
+    """htmx uploads get just the results; a plain form post gets the whole page."""
+    context = {"active": "add", "accept": ACCEPT, "max_files": MAX_FILES_PER_UPLOAD, **context}
+    template = (
+        "partials/upload_results.html" if request.headers.get("HX-Request") else "ebook_upload.html"
+    )
+    return templates.TemplateResponse(request, template, context, status_code=status_code)
 
 
 @router.post("/ebooks/upload", response_class=HTMLResponse)
@@ -48,36 +60,44 @@ async def upload(
     request: Request, db: Db, admin: AdminUser, http: HttpClient, background: BackgroundTasks
 ) -> HTMLResponse:
     settings = _settings(request)
+    state = request.app.state
     form = await request.form(max_files=MAX_FILES_PER_UPLOAD)
     files = [f for f in form.getlist("files") if isinstance(f, UploadFile) and f.filename]
+    # verify_csrf may already have parsed (and cached) the form without max_files, so the
+    # limit above isn't guaranteed: check it here too.
+    if len(files) > MAX_FILES_PER_UPLOAD:
+        return _upload_response(request, 400, results=[], too_many=MAX_FILES_PER_UPLOAD)
+    if not files:
+        return _upload_response(request, 400, results=[], no_files=True)
+
     results: list[svc.UploadResult] = []
     for upload_file in files:
-        filename = upload_file.filename or "ebook.epub"
-        if not filename.lower().endswith(".epub"):
-            results.append(
-                svc.UploadResult(filename=filename, error="Only .epub files are supported.")
-            )
-            continue
+        filename = upload_file.filename or "ebook"
         data = await upload_file.read(svc.MAX_EBOOK_BYTES + 1)
-        # Parsing and cover resizing are CPU-bound: keep the event loop free.
+        # Parsing is CPU-bound: keep the event loop free. Covers are resized afterwards.
         result = await anyio.to_thread.run_sync(
-            svc.store_ebook, db, settings.data_dir, data, filename, admin
+            partial(svc.store_ebook, db, settings.data_dir, data, filename, admin, defer_cover=True)
         )
         results.append(result)
-        if result.book and result.book.isbn13:
+        if result.book and result.pending_cover:
             background.add_task(
-                svc.enrich_from_lookup,
-                request.app.state.sessionmaker,
-                http,
+                svc.store_cover_later,
+                state.sessionmaker,
                 settings.data_dir,
                 result.book.id,
-                settings.google_books_api_key,
+                result.pending_cover,
             )
-    status_code = 200 if files else status.HTTP_400_BAD_REQUEST
-    context = {"active": "add", "results": results, "no_files": not files}
-    return templates.TemplateResponse(
-        request, "ebook_upload.html", context, status_code=status_code
-    )
+        if result.book and result.book.isbn13:
+            background.add_task(
+                svc.enrich_from_lookup, state.sessionmaker, http, settings.data_dir,
+                result.book.id, settings.google_books_api_key,
+            )  # fmt: skip
+    summary = {
+        "added": sum(1 for r in results if r.book),
+        "duplicates": sum(1 for r in results if r.duplicate_of),
+        "failed": sum(1 for r in results if r.error),
+    }
+    return _upload_response(request, results=results, summary=summary)
 
 
 # --- Download --------------------------------------------------------------------------------
@@ -86,10 +106,11 @@ async def upload(
 @router.get("/books/{book_id}/download")
 def download(request: Request, db: Db, book_id: int) -> FileResponse:
     book = _ebook(db, book_id)
-    path = svc.ebook_file(_settings(request).data_dir, book.id)
+    path = svc.ebook_file(_settings(request).data_dir, book.id, book.ebook_extension)
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ebook file is missing")
-    return FileResponse(path, media_type="application/epub+zip", filename=svc.download_name(book))
+    media_type = FORMATS.get(book.ebook_extension, ("application/octet-stream", ""))[0]
+    return FileResponse(path, media_type=media_type, filename=svc.download_name(book))
 
 
 # --- Send to Dropbox ---------------------------------------------------------------------------
@@ -115,7 +136,7 @@ async def send_to_dropbox(
     book = _ebook(db, book_id)
     if not user.dropbox_token_enc:
         return _send_result(request, state="not_connected")
-    path = svc.ebook_file(settings.data_dir, book.id)
+    path = svc.ebook_file(settings.data_dir, book.id, book.ebook_extension)
     if not path.is_file():
         return _send_result(request, state="error", message="The ebook file is missing.")
     folder = user.dropbox_folder or settings.dropbox_default_folder
@@ -145,14 +166,20 @@ def _redirect_uri(request: Request) -> str:
 
 @router.get("/account/dropbox", response_class=HTMLResponse)
 def dropbox_settings(request: Request, user: CurrentUser) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request, "dropbox_settings.html", _settings_context(request, user)
+    )
+
+
+def _settings_context(request: Request, user: User, **extra: object) -> dict[str, object]:
     settings = _settings(request)
-    context = {
+    return {
         "active": "more",
         "enabled": settings.dropbox_enabled,
         "folder": user.dropbox_folder or settings.dropbox_default_folder,
         "redirect_uri": _redirect_uri(request),
+        **extra,
     }
-    return templates.TemplateResponse(request, "dropbox_settings.html", context)
 
 
 @router.get("/dropbox/connect")
@@ -224,8 +251,10 @@ def set_folder(
     try:
         user.dropbox_folder = dropbox.normalize_folder(folder)
     except UserError as exc:
-        flash(request, str(exc), "error")
-        return RedirectResponse("/account/dropbox", status_code=status.HTTP_303_SEE_OTHER)
+        context = _settings_context(request, user, folder=folder[:300], folder_error=str(exc))
+        return templates.TemplateResponse(
+            request, "dropbox_settings.html", context, status_code=status.HTTP_400_BAD_REQUEST
+        )
     db.commit()
     flash(request, f"Ebooks will be sent to {user.dropbox_folder}.")
     return RedirectResponse("/account/dropbox", status_code=status.HTTP_303_SEE_OTHER)

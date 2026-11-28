@@ -166,7 +166,7 @@ def test_admin_upload_flow(auth_client: TestClient, db: Session) -> None:
     assert response.status_code == 200  # type: ignore[attr-defined]
     text = response.text  # type: ignore[attr-defined]
     assert "The Left Hand of Darkness" in text
-    assert "Only .epub files" in text and "isn&#39;t an EPUB" in text
+    assert "Unsupported file type" in text and "valid EPUB" in text
     book = db.query(Book).one()
     page = auth_client.get(f"/books/{book.id}")
     assert "eBook" in page.text and f"/books/{book.id}/download" in page.text

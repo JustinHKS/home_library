@@ -81,3 +81,34 @@ document.addEventListener("error", (event) => {
   placeholder.firstChild.textContent = title;
   img.replaceWith(placeholder);
 }, true); // error events don't bubble: listen in the capture phase
+
+// Upload progress for <form data-upload> (htmx): a bar while files transfer, then a
+// "processing" message until the server answers with the results.
+document.addEventListener("htmx:beforeRequest", (event) => {
+  const form = event.detail.elt.closest?.("form[data-upload]");
+  if (!form) return;
+  const box = form.querySelector(".upload-progress");
+  const files = form.querySelector('input[type="file"]')?.files?.length || 0;
+  form.dataset.files = String(files);
+  box.hidden = false;
+  box.querySelector("progress").value = 0;
+  box.querySelector(".upload-status").textContent = `Uploading ${files} file${files === 1 ? "" : "s"}…`;
+});
+document.addEventListener("htmx:xhr:progress", (event) => {
+  const form = event.detail.elt?.closest?.("form[data-upload]");
+  if (!form || !event.detail.lengthComputable) return;
+  const box = form.querySelector(".upload-progress");
+  const pct = Math.round((event.detail.loaded / event.detail.total) * 100);
+  box.querySelector("progress").value = pct;
+  if (pct >= 100) {
+    const files = form.dataset.files || "the";
+    box.querySelector(".upload-status").textContent = `Processing ${files} file${files === "1" ? "" : "s"}… this can take a minute.`;
+    box.querySelector("progress").removeAttribute("value"); // indeterminate
+  }
+});
+document.addEventListener("htmx:afterRequest", (event) => {
+  const form = event.detail.elt.closest?.("form[data-upload]");
+  if (!form) return;
+  form.querySelector(".upload-progress").hidden = true;
+  if (event.detail.successful) form.reset();
+});

@@ -83,6 +83,9 @@ the compose file or scripts themselves.
 
 `scripts/backup.sh` takes a consistent SQLite snapshot (SQLite's backup API, safe while the
 app is running) plus a tarball of the covers into `~/home-library/data/backups/`, keeping 14.
+Ebook files never change once uploaded, so they go into a single mirror,
+`data/backups/ebooks/`, as hard links where possible: no extra space, yet a deleted ebook
+is still recoverable.
 `deploy.sh` schedules it nightly at 03:00 (the Pi's time zone) and it also runs before every
 automatic update.
 
@@ -99,6 +102,8 @@ docker compose -f docker-compose.prod.yml stop app
 cp data/backups/library-<stamp>.db data/library.db
 rm -f data/library.db-wal data/library.db-shm
 tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/
+find data/backups/ebooks -maxdepth 1 -type f ! -name '*.replaced-*' \
+  -exec cp -n {} data/ebooks/ \;                          # restores ebook files (one mirror)
 docker compose -f docker-compose.prod.yml start app
 ```
 

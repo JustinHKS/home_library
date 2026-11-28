@@ -209,6 +209,15 @@ class LoginRateLimiter:
             self._attempts.setdefault(key, deque()).append(self._clock())
             return True
 
+    def refund(self, key: str) -> None:
+        """Forget the most recent attempt (a successful login), keeping earlier failures."""
+        with self._lock:
+            attempts = self._attempts.get(key)
+            if attempts:
+                attempts.pop()
+                if not attempts:
+                    del self._attempts[key]
+
     def reset(self, key: str) -> None:
         with self._lock:
             self._attempts.pop(key, None)

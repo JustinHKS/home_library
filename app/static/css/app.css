@@ -488,3 +488,9 @@ button.chip {
   .rec-list:not(.rec-list-owned) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
   .search-wider button { width: auto; }
 }
+.upload-progress progress { width: 100%; margin: 0.5rem 0 0.25rem; }
+.upload-status { font-size: 0.9rem; margin: 0 0 0.75rem; }
+.upload-summary { padding: 0.8rem 1rem; border-radius: var(--pico-border-radius); margin: 1rem 0; border: 1px solid var(--hairline); }
+.upload-summary p { margin: 0 0 0.25rem; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+.upload-summary.ok { border-color: color-mix(in srgb, var(--pico-ins-color) 55%, transparent); background: color-mix(in srgb, var(--pico-ins-color) 10%, transparent); }
+.upload-summary.warn { border-color: color-mix(in srgb, #f5a524 55%, transparent); background: color-mix(in srgb, #f5a524 12%, transparent); }

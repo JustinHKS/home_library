@@ -1,4 +1,5 @@
-"""Ebooks: store uploaded EPUBs as catalog entries (format="ebook"), serve and delete them."""
+"""Ebooks: store uploaded files (EPUB, PDF, MOBI, AZW3) as catalog entries (format="ebook"),
+serve and delete them."""
 
 import hashlib
 import logging
@@ -16,7 +17,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.errors import UserError
 from app.models import EBOOK, Book, User
 from app.services import covers
-from app.services.epub import EpubError, parse_epub
+from app.services.ebook_formats import FORMATS, extension_of, parse_ebook
+from app.services.epub import EpubError
 from app.services.lookup import lookup_isbn
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,7 @@ class UploadResult:
     book: Book | None = None
     duplicate_of: Book | None = None
     error: str | None = None
+    pending_cover: bytes | None = None  # embedded cover, processed after the response
 
 
 def ebook_dir(data_dir: Path) -> Path:
@@ -39,8 +42,8 @@ def ebook_dir(data_dir: Path) -> Path:
     return path
 
 
-def ebook_file(data_dir: Path, book_id: int) -> Path:
-    return ebook_dir(data_dir) / f"{book_id}.epub"
+def ebook_file(data_dir: Path, book_id: int, ext: str = "epub") -> Path:
+    return ebook_dir(data_dir) / f"{book_id}.{ext}"
 
 
 def _write_atomic(path: Path, data: bytes) -> None:
@@ -61,10 +64,23 @@ def _title_from_filename(filename: str) -> str:
 
 
 def store_ebook(
-    db: Session, data_dir: Path, data: bytes, filename: str, added_by: User | None
+    db: Session,
+    data_dir: Path,
+    data: bytes,
+    filename: str,
+    added_by: User | None,
+    *,
+    defer_cover: bool = False,
 ) -> UploadResult:
-    """Validate and store one EPUB. Duplicates (same file contents) are skipped."""
+    """Validate and store one ebook. Duplicates (same file contents) are skipped.
+
+    With `defer_cover`, the embedded cover is returned in `pending_cover` for a background
+    task instead of being resized now (keeps big uploads responsive on the Pi)."""
     result = UploadResult(filename=filename)
+    ext = extension_of(filename)
+    if ext not in FORMATS:
+        result.error = "Unsupported file type. Use EPUB, PDF, MOBI or AZW3."
+        return result
     if len(data) > MAX_EBOOK_BYTES:
         result.error = "File is larger than 95 MB."
         return result
@@ -73,7 +89,7 @@ def store_ebook(
         result.duplicate_of = existing
         return result
     try:
-        meta = parse_epub(data)
+        meta = parse_ebook(data, ext)
     except EpubError as exc:
         result.error = str(exc)
         return result
@@ -90,16 +106,19 @@ def store_ebook(
         ebook_filename=Path(filename).name[:255],
         ebook_size=len(data),
         ebook_sha256=digest,
+        ebook_ext=None if ext == "epub" else ext,
         added_by=added_by,
     )
     db.add(book)
     db.flush()  # assigns book.id for the file name
     try:
-        _write_atomic(ebook_file(data_dir, book.id), data)
+        _write_atomic(ebook_file(data_dir, book.id, ext), data)
     except OSError:
         db.rollback()
         raise
-    if meta.cover:
+    if meta.cover and defer_cover:
+        result.pending_cover = meta.cover
+    elif meta.cover:
         try:
             covers.process_image(meta.cover, covers.cover_file(data_dir, book.id))
             book.cover_path = f"{book.id}.jpg"
@@ -110,18 +129,36 @@ def store_ebook(
     return result
 
 
-def delete_ebook_file(data_dir: Path, book_id: int) -> None:
-    ebook_file(data_dir, book_id).unlink(missing_ok=True)
+def delete_ebook_file(data_dir: Path, book_id: int, ext: str = "epub") -> None:
+    ebook_file(data_dir, book_id, ext).unlink(missing_ok=True)
+
+
+def store_cover_later(
+    sessionmaker: sessionmaker[Session], data_dir: Path, book_id: int, image: bytes
+) -> None:
+    """Background task: resize an embedded cover and attach it to the book."""
+    with sessionmaker() as db:
+        if db.get(Book, book_id) is None:  # deleted before the task ran: leave no orphan file
+            return
+    try:
+        covers.process_image(image, covers.cover_file(data_dir, book_id))
+    except covers.CoverError:
+        return
+    with sessionmaker() as db:
+        book = db.get(Book, book_id)
+        if book is not None and not book.cover_path:
+            book.cover_path = f"{book_id}.jpg"
+            db.commit()
 
 
 def download_name(book: Book) -> str:
-    """'Title - Author.epub', safe for any file system and HTTP header."""
+    """'Title - Author.<ext>', safe for any file system and HTTP header."""
     first_author = book.authors.split(",")[0].strip() if book.authors else ""
     name = f"{book.title} - {first_author}" if first_author else book.title
     name = unicodedata.normalize("NFKC", name)
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name)
     name = " ".join(name.split()).strip(" .")[:150] or "ebook"
-    return f"{name}.epub"
+    return f"{name}.{book.ebook_extension}"
 
 
 async def enrich_from_lookup(

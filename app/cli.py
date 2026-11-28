@@ -93,6 +93,13 @@ async def _refresh_recommendations(
             )
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def main(
     argv: Sequence[str] | None = None,
     session_factory: Callable[[], Session] | None = None,
@@ -108,7 +115,7 @@ def main(
     rec = sub.add_parser("refresh-recommendations", help="rebuild the discovery pool")
     rec.add_argument("--no-descriptions", action="store_true", help="skip fetching descriptions")
     backup = sub.add_parser("backup")
-    backup.add_argument("--keep", type=int, default=14, help="how many backups to keep")
+    backup.add_argument("--keep", type=_positive_int, default=14, help="how many backups to keep")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -125,10 +132,16 @@ def main(
         )
         return 0
     if args.command == "backup":
-        result = create_backup(settings.data_dir, keep=args.keep)
+        try:
+            result = create_backup(settings.data_dir, keep=args.keep)
+        except (FileNotFoundError, RuntimeError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         print(
             f"Backed up to {result.database}" + (f" and {result.covers}" if result.covers else "")
         )
+        if result.ebooks_added:
+            print(f"Added {result.ebooks_added} new ebook files to backups/ebooks/.")
         if result.removed:
             print(f"Removed {len(result.removed)} old backup files.")
         return 0
