@@ -50,7 +50,7 @@ def _choices(db: Db) -> dict[str, object]:
 # --- Library ---------------------------------------------------------------------------------
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/library", response_class=HTMLResponse)
 def library(
     request: Request,
     db: Db,
@@ -285,4 +285,4 @@ def delete(request: Request, db: Db, user: CurrentUser, book_id: int) -> Redirec
     if was_ebook:
         ebooks.delete_ebook_file(data_dir, book_id)
     flash(request, f"Deleted “{title}”.")
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/library", status_code=status.HTTP_303_SEE_OTHER)

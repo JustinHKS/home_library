@@ -28,12 +28,11 @@
       {% block topbar_left %}<a href="/" class="brand">{{ app_name }}</a>{% endblock %}
       {% if current_user %}
       <nav class="nav-desktop" aria-label="Primary">
-        <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a>
+        <a href="/" {% if active == 'discover' %}aria-current="page"{% endif %}>Discover</a>
+        <a href="/library" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a>
         <a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a>
         <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a>
-        <a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>Shelves</a>
-        <a href="/genres" {% if active == 'genres' %}aria-current="page"{% endif %}>Genres</a>
-        <a href="/more" {% if active == 'more' %}aria-current="page"{% endif %}>More</a>
+        <a href="/more" {% if active in ('more', 'locations', 'genres', 'invites') %}aria-current="page"{% endif %}>More</a>
       </nav>
       {% endif %}
       {% block topbar_right %}{% endblock %}
@@ -49,11 +48,11 @@
 
   {% if current_user %}
   <nav class="tabbar" aria-label="Primary">
-    <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>{{ icon("library") }}<span>Library</span></a>
-    <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>{{ icon("plus") }}<span>Add</span></a>
+    <a href="/" {% if active == 'discover' %}aria-current="page"{% endif %}>{{ icon("sparkle") }}<span>Discover</span></a>
+    <a href="/library" {% if active == 'library' %}aria-current="page"{% endif %}>{{ icon("library") }}<span>Library</span></a>
     <a href="/scan" class="tab-scan" {% if active == 'scan' %}aria-current="page"{% endif %}>{{ icon("scan", 28) }}<span>Scan</span></a>
-    <a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>{{ icon("shelf") }}<span>Shelves</span></a>
-    <a href="/more" {% if active in ('more', 'genres', 'invites') %}aria-current="page"{% endif %}>{{ icon("more") }}<span>More</span></a>
+    <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>{{ icon("plus") }}<span>Add</span></a>
+    <a href="/more" {% if active in ('more', 'genres', 'invites', 'locations') %}aria-current="page"{% endif %}>{{ icon("more") }}<span>More</span></a>
   </nav>
   {% endif %}
   {% block scripts %}{% endblock %}

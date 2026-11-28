@@ -8,6 +8,9 @@ WORKDIR /app
 # Install dependencies first so this layer is cached between code changes.
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
+# Bake the recommendation embedding model (~64 MB) into the image, so the Pi never downloads
+# it at runtime. A separate layer: it only re-runs when dependencies change.
+RUN .venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/app/models')"
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini docker-entrypoint.sh ./
@@ -16,7 +19,8 @@ FROM python:3.13-slim
 RUN useradd --create-home --uid 1000 appuser
 WORKDIR /app
 COPY --from=builder --chown=appuser /app /app
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 DATA_DIR=/app/data
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 DATA_DIR=/app/data \
+    EMBEDDING_MODEL_DIR=/app/models HF_HUB_OFFLINE=1
 RUN mkdir -p /app/data && chown appuser /app/data
 USER appuser
 EXPOSE 8000

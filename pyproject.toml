@@ -55,6 +55,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "ASYNC"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # asserts and dummy secrets are fine in tests
+"tests/recs_fixtures.py" = ["E501"]  # a data table: one book per line reads best
 
 [tool.mypy]
 python_version = "3.13"

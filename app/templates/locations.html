@@ -29,7 +29,7 @@
     <ul class="location-list">
       {% for loc in locs %}
       <li>
-        <a href="/?location={{ loc.id }}" class="location-name">
+        <a href="/library?location={{ loc.id }}" class="location-name">
           {{ [loc.bookcase, loc.shelf]|select|join(" > ") or "Whole room" }}
           <small class="muted">{{ counts.get(loc.id, 0) }} book{{ '' if counts.get(loc.id, 0) == 1 else 's' }}</small>
         </a>

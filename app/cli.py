@@ -7,6 +7,7 @@ python -m app.cli delete-user alice
 python -m app.cli seed-genres
 python -m app.cli fetch-covers   # retry covers that failed to download
 python -m app.cli backup [--keep 14]
+python -m app.cli refresh-recommendations [--no-descriptions]
 """
 
 import argparse
@@ -26,6 +27,7 @@ from app.services.backup import create_backup
 from app.services.covers import cache_cover
 from app.services.genres import seed_default_genres
 from app.services.lookup import make_client
+from app.services.recs.pool import RefreshStats
 from app.services.users import create_user, get_user, set_password
 
 
@@ -69,6 +71,28 @@ async def fetch_missing_covers(
     return ok, len(pending) - ok
 
 
+async def _refresh_recommendations(
+    session_factory: Callable[[], Session], settings: Settings, descriptions: bool
+) -> "RefreshStats":
+    from app.services.recs.embed import load_embedder
+    from app.services.recs.pool import refresh_pool
+
+    embedder = (
+        load_embedder(settings.embedding_model, settings.embedding_model_dir)
+        if settings.semantic_search
+        else None
+    )
+    async with make_client() as client:
+        with session_factory() as db:
+            return await refresh_pool(
+                db,
+                client,
+                embedder,
+                descriptions=descriptions,
+                progress=lambda m: print("  " + m, flush=True),
+            )
+
+
 def main(
     argv: Sequence[str] | None = None,
     session_factory: Callable[[], Session] | None = None,
@@ -81,6 +105,8 @@ def main(
     sub.add_parser("list-users")
     sub.add_parser("seed-genres")
     sub.add_parser("fetch-covers")
+    rec = sub.add_parser("refresh-recommendations", help="rebuild the discovery pool")
+    rec.add_argument("--no-descriptions", action="store_true", help="skip fetching descriptions")
     backup = sub.add_parser("backup")
     backup.add_argument("--keep", type=int, default=14, help="how many backups to keep")
     args = parser.parse_args(argv)
@@ -88,6 +114,16 @@ def main(
     settings = get_settings()
     if session_factory is None:
         session_factory = make_sessionmaker(make_engine(settings))
+    if args.command == "refresh-recommendations":
+        stats = asyncio.run(
+            _refresh_recommendations(session_factory, settings, not args.no_descriptions)
+        )
+        print(
+            f"Pool refreshed: {stats.seen} books seen "
+            f"({stats.added} new, {stats.updated} updated), "
+            f"{stats.described} descriptions, {stats.embedded} embedded, {stats.removed} removed."
+        )
+        return 0
     if args.command == "backup":
         result = create_backup(settings.data_dir, keep=args.keep)
         print(

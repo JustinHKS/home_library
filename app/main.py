@@ -1,5 +1,6 @@
 """FastAPI application factory."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,6 +19,7 @@ from app.routers import (
     admin_users,
     auth,
     books,
+    discover,
     ebooks,
     export,
     genres,
@@ -28,6 +30,8 @@ from app.routers import (
 )
 from app.security import add_security_headers
 from app.services.lookup import make_client
+from app.services.recs.index import IndexCache
+from app.services.recs.service import warm_up
 from app.templating import templates
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -41,6 +45,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # One shared HTTP client (connection pooling) for book lookups and cover downloads.
         async with make_client() as client:
             app.state.http = client
+            # Load the embedding model in the background; questions fall back to keywords
+            # until it's ready.
+            asyncio.get_running_loop().run_in_executor(None, warm_up, app.state)
             yield
 
     app = FastAPI(
@@ -53,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.login_limiter = LoginRateLimiter()
     app.state.ip_login_limiter = LoginRateLimiter(max_attempts=20)
+    app.state.rec_cache = IndexCache()
+    app.state.embedder = None  # tests inject a fake; production loads the model lazily
     templates.env.globals["app_name"] = settings.app_name
 
     app.add_middleware(
@@ -92,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invites.public_router)
     app.include_router(locations.router)
     app.include_router(genres.router)
+    app.include_router(discover.router)
     app.include_router(books.router)
     app.include_router(scan.router)
     app.include_router(export.router)

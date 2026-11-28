@@ -30,7 +30,7 @@
 <ul class="location-list">
   {% for genre in genres %}
   <li>
-    <a href="/?genre={{ genre.id }}" class="location-name">
+    <a href="/library?genre={{ genre.id }}" class="location-name">
       {{ genre.name }}
       <small class="muted">{{ counts.get(genre.id, 0) }} book{{ '' if counts.get(genre.id, 0) == 1 else 's' }}</small>
     </a>

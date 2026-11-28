@@ -25,7 +25,7 @@
   <div class="where">
     {{ icon("shelf", 20) }}
     {% if book.location %}
-    <a href="/?location={{ book.location.id }}">{{ book.location.label }}</a>
+    <a href="/library?location={{ book.location.id }}">{{ book.location.label }}</a>
     {% else %}
     <span class="muted">No location. <a href="/books/{{ book.id }}/edit">Set one</a></span>
     {% endif %}
@@ -41,7 +41,7 @@
   {% endif %}
 
   <dl class="meta">
-    <dt>Genre</dt><dd>{% if book.genre %}<a href="/?genre={{ book.genre.id }}">{{ book.genre.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</dd>
+    <dt>Genre</dt><dd>{% if book.genre %}<a href="/library?genre={{ book.genre.id }}">{{ book.genre.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</dd>
     {% if book.isbn13 %}<dt>ISBN</dt><dd>{{ book.isbn13 }}</dd>{% endif %}
     {% if book.publisher %}<dt>Publisher</dt><dd>{{ book.publisher }}</dd>{% endif %}
     {% if book.pages %}<dt>Pages</dt><dd>{{ book.pages }}</dd>{% endif %}
@@ -50,6 +50,10 @@
 
   {% if book.notes %}<h2>Notes</h2><p class="notes">{{ book.notes }}</p>{% endif %}
   {% if book.description %}<details><summary>Description</summary><p class="notes">{{ book.description }}</p></details>{% endif %}
+
+  <div class="similar-slot" hx-get="/books/{{ book.id }}/similar" hx-trigger="revealed" hx-swap="outerHTML">
+    <p class="muted"><small>Finding similar books…</small></p>
+  </div>
 
   <div class="form-actions">
     <a href="/books/{{ book.id }}/edit" role="button">{{ icon("edit", 18) }} Edit</a>

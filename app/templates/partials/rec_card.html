@@ -1,0 +1,26 @@
+{# One recommendation. Expects `rec` (engine.Rec). #}
+{% from "icons.html" import icon %}
+{% set it = rec.item %}
+<li class="rec-card{{ ' owned' if it.owned }}">
+  {% set ol_url = "https://openlibrary.org" ~ (it.ol_key or "") %}
+  <a class="rec-cover" href="{{ '/books/%d' % it.ref_id if it.owned else ol_url }}"
+     {% if not it.owned %}target="_blank" rel="noopener noreferrer"{% endif %}>
+    {% if it.cover_url %}<img src="{{ it.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    {% else %}<span class="cover-placeholder h{{ it.ref_id % 6 }}"><span class="t">{{ it.title }}</span></span>{% endif %}
+  </a>
+  <div class="rec-body">
+    <p class="rec-title">
+      {% if it.owned %}<a href="/books/{{ it.ref_id }}">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}
+    </p>
+    <p class="rec-author">{{ it.authors or "Unknown author" }}{% if it.year %} · {{ it.year }}{% endif %}</p>
+    {% if rec.reasons %}<ul class="rec-why">{% for r in rec.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    <div class="rec-actions">
+      {% if it.owned %}
+        <span class="rec-where">{{ icon("ebook" if it.location == "eBook" else "shelf", 14) }} {{ it.location or "No location" }}</span>
+      {% else %}
+        {% if it.ol_key %}<a href="{{ ol_url }}" target="_blank" rel="noopener noreferrer" class="rec-link">Open Library ↗</a>{% endif %}
+        <a href="{{ '/books/new?lookup=1&isbn=%s' % it.isbn13 if it.isbn13 else '/books/new?title=%s' % (it.title|urlencode) }}" class="rec-link">+ Add</a>
+      {% endif %}
+    </div>
+  </div>
+</li>

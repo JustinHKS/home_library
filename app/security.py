@@ -9,7 +9,8 @@ from app.config import Settings
 # Cover previews on the scan card load straight from the lookup sources (before the cover is
 # cached locally), so those hosts are allowed for images.
 _COVER_HOSTS = (
-    "https://covers.openlibrary.org https://*.archive.org "
+    # Open Library covers redirect to archive.org itself as well as its subdomains.
+    "https://covers.openlibrary.org https://archive.org https://*.archive.org "
     "https://books.google.com https://*.googleusercontent.com"
 )
 

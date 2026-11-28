@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     dropbox_app_key: str | None = None
     dropbox_app_secret: str | None = None
     dropbox_default_folder: str = "/Books"
+    # Recommendations: semantic matching with a small local embedding model (fastembed/ONNX).
+    # The Docker image bakes the model into /app/models; set SEMANTIC_SEARCH=false to use
+    # keyword matching only.
+    semantic_search: bool = True
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_model_dir: Path | None = None
 
     @property
     def dropbox_enabled(self) -> bool:

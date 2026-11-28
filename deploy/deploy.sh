@@ -34,12 +34,13 @@ if ssh "$PI_HOST" "grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=\$' $APP_DIR/.env"; then
   exit 1
 fi
 
-echo "→ Installing cron jobs (auto-update every 5 min, backup at 03:00)"
+echo "→ Installing cron jobs (auto-update every 5 min, backup 03:00, discovery pool 1st/15th)"
 # Replace only our own lines (tagged home-library) and keep anything else in the crontab.
 ssh "$PI_HOST" "chmod +x $APP_DIR/scripts/*.sh && \
   { crontab -l 2>/dev/null | grep -v '# home-library' || true; \
     echo '*/5 * * * * \$HOME/$APP_DIR/scripts/auto-update.sh # home-library'; \
     echo '0 3 * * * \$HOME/$APP_DIR/scripts/backup.sh >> \$HOME/$APP_DIR/backup.log 2>&1 # home-library'; \
+    echo '30 4 1,15 * * cd \$HOME/$APP_DIR && docker compose -f docker-compose.prod.yml exec -T app python -m app.cli refresh-recommendations >> refresh.log 2>&1 # home-library'; \
   } | crontab -"
 
 echo "→ Pulling image and restarting"

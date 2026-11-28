@@ -30,7 +30,8 @@ def run_migrations(app: FastAPI) -> None:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(secret_key="test-secret", data_dir=tmp_path)
+    # No embedding model in tests (no download): recommendation tests inject a fake embedder.
+    return Settings(secret_key="test-secret", data_dir=tmp_path, semantic_search=False)
 
 
 @pytest.fixture

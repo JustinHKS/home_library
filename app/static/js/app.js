@@ -69,3 +69,15 @@ function showNotice(text) {
 }
 document.addEventListener("htmx:responseError", () => showNotice("Something went wrong. Please try again."));
 document.addEventListener("htmx:sendError", () => showNotice("Can't reach the library. Check your connection."));
+
+// Remote covers (Open Library) sometimes fail: swap a broken image for the title placeholder.
+document.addEventListener("error", (event) => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest(".rec-cover, .scan-card-head")) return;
+  const placeholder = document.createElement("span");
+  placeholder.className = "cover-placeholder h0" + (img.classList.contains("scan-cover") ? " scan-cover" : "");
+  const title = img.closest("li, .scan-card")?.querySelector(".rec-title, h2")?.textContent?.trim() || "";
+  placeholder.innerHTML = '<span class="t"></span>';
+  placeholder.firstChild.textContent = title;
+  img.replaceWith(placeholder);
+}, true); // error events don't bubble: listen in the capture phase

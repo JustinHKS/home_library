@@ -1,0 +1,34 @@
+{% from "icons.html" import icon %}
+<p class="understood">{{ icon("search", 16) }} <span>{{ results.understood }}</span></p>
+{% if searched_wider is defined %}<p class="muted"><small>Searched Open Library and added {{ searched_wider }} new books to the pool.</small></p>{% endif %}
+
+{% if results.owned %}
+<section class="rec-section">
+  <h2>On your shelves</h2>
+  <ul class="rec-list rec-list-owned">
+    {% for rec in results.owned %}{% include "partials/rec_card.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if results.discover %}
+<section class="rec-section">
+  <h2>{{ "Picked for you" if not q else "Worth finding" }}</h2>
+  <ul class="rec-list">
+    {% for rec in results.discover %}{% include "partials/rec_card.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if not results.owned and not results.discover %}
+<div class="empty-state">
+  <p>Nothing matched{% if q %} “{{ q }}”{% endif %} yet.</p>
+</div>
+{% endif %}
+
+{% if q and results.weak and searched_wider is not defined %}
+<form class="search-wider" hx-post="/discover/wider" hx-target="#discover-results" hx-disabled-elt="find button">
+  <input type="hidden" name="q" value="{{ q }}">
+  <button type="submit" class="secondary outline">{{ icon("search", 16) }} Search Open Library for more</button>
+</form>
+{% endif %}

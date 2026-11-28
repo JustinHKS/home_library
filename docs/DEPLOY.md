@@ -102,6 +102,19 @@ tar -xzf data/backups/covers-<stamp>.tar.gz -C data      # restores data/covers/
 docker compose -f docker-compose.prod.yml start app
 ```
 
+## Discover (recommendations)
+
+The embedding model is baked into the image, so nothing is downloaded at runtime. The pool of
+books to suggest is filled from Open Library by `refresh-recommendations`. `deploy.sh` schedules
+it for the 1st and 15th of each month at 04:30. After the first deploy, fill it once by hand
+(it takes 10–40 minutes; progress is printed):
+
+```bash
+ssh pi 'cd ~/home-library && docker compose -f docker-compose.prod.yml exec -T app python -m app.cli refresh-recommendations'
+```
+
+Admins can also start a refresh from the Discover page while the pool is empty.
+
 ## Optional: "Send to Dropbox" for ebooks
 
 1. Go to <https://www.dropbox.com/developers/apps> → **Create app** → **Scoped access** →

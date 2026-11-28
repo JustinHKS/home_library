@@ -14,8 +14,8 @@
 </section>
 {% else %}
 <div class="library-toolbar">
-  <form id="filters" method="get" action="/" aria-label="Search and filter books"
-        hx-get="/" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
+  <form id="filters" method="get" action="/library" aria-label="Search and filter books"
+        hx-get="/library" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
         hx-trigger="submit, input changed delay:300ms from:#q, change from:select">
     <div class="search-row" role="search">
       <label for="q" class="visually-hidden">Search</label>

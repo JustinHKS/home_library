@@ -430,3 +430,61 @@ img.scan-cover { padding: 0; background: var(--hairline); }
 .user-list .who { flex: 1 1 12rem; display: flex; flex-direction: column; }
 .user-list .who small { font-size: 0.8rem; }
 .link-button.danger { color: var(--pico-del-color); }
+
+/* ---- Discover ------------------------------------------------------------------------------ */
+.discover-hero h1 { font-size: 1.6rem; margin: 0.5rem 0 0.9rem; }
+.ask-row { display: flex; gap: 0.5rem; }
+.ask-row input { margin: 0; flex: 1; min-width: 0; width: auto; font-size: 1.05rem; min-height: 3.2rem; border-radius: 999px; padding-left: 1.2rem; }
+.ask-row button { margin: 0; width: 3.2rem; height: 3.2rem; min-height: 0; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; flex: 0 0 auto; }
+.suggestion-chips { padding: 0.75rem 0 0.25rem; }
+.suggestion-chips .chip { font-size: 0.85rem; padding: 0.4rem 0.85rem; cursor: pointer; }
+button.chip {
+  /* Pico sets --pico-color to the inverse (white) inside buttons; use the text colour. */
+  --pico-color: var(--pico-h1-color);
+  width: auto; min-height: 0; margin: 0; cursor: pointer; font-weight: 600;
+  background: var(--surface); color: var(--pico-h1-color); border: 1px solid var(--hairline);
+}
+.discover-results { margin-top: 1rem; }
+.discover-results.htmx-request { opacity: 0.55; transition: opacity 0.2s; }
+.understood { display: flex; gap: 0.45rem; align-items: flex-start; font-size: 0.9rem; color: var(--pico-muted-color);
+  margin: 0 0 1rem; }
+.understood .icon { margin-top: 0.15rem; }
+.rec-section h2, .similar h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--pico-muted-color); margin: 1.25rem 0 0.5rem; }
+.rec-list { list-style: none; padding: 0; margin: 0; }
+.rec-card { list-style: none; display: flex; gap: 0.85rem; padding: 0.75rem 0; border-bottom: 1px solid var(--hairline); }
+.rec-cover { flex: 0 0 4.6rem; display: block; }
+.rec-cover img, .rec-cover .cover-placeholder {
+  width: 4.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.3rem; display: flex;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); background: var(--surface);
+}
+.rec-cover .cover-placeholder { padding: 0.35rem; }
+.rec-cover .cover-placeholder .t { font-size: 0.6rem; -webkit-line-clamp: 6; }
+.rec-body { flex: 1; min-width: 0; }
+.rec-title { margin: 0; font-weight: 600; line-height: 1.25; }
+.rec-title a { color: inherit; text-decoration: none; }
+.rec-author { margin: 0.1rem 0 0.35rem; font-size: 0.85rem; color: var(--pico-muted-color); }
+.rec-why { list-style: none; padding: 0; margin: 0 0 0.4rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.rec-why li { list-style: none; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--pico-primary) 10%, transparent); color: var(--pico-color); margin: 0; }
+.rec-actions { display: flex; gap: 1rem; font-size: 0.85rem; align-items: center; flex-wrap: wrap; }
+.rec-where { display: inline-flex; gap: 0.3rem; align-items: center; color: var(--pico-muted-color); }
+.rec-link { text-decoration: none; }
+/* Owned picks: a horizontal row of covers on phones. */
+.rec-list-owned { display: flex; gap: 0.8rem; overflow-x: auto; padding-bottom: 0.5rem; scroll-snap-type: x mandatory; }
+.rec-list-owned .rec-card { flex: 0 0 8.5rem; flex-direction: column; border: none; padding: 0; scroll-snap-align: start; }
+.rec-list-owned .rec-cover, .rec-list-owned .rec-cover img, .rec-list-owned .rec-cover .cover-placeholder { width: 100%; flex-basis: auto; }
+.rec-list-owned .rec-why li { font-size: 0.7rem; }
+.rec-list-owned .rec-title { font-size: 0.85rem; }
+.search-wider { margin-top: 1.25rem; }
+.search-wider button { width: 100%; display: inline-flex; justify-content: center; gap: 0.4rem; align-items: center; }
+.pool-empty { margin-top: 1rem; }
+.similar-slot { margin-top: 1.5rem; }
+.similar { margin-top: 1.5rem; grid-column: 1 / -1; }
+.similar-label { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
+@media (min-width: 768px) {
+  .discover-hero { max-width: 44rem; }
+  .rec-list:not(.rec-list-owned) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .search-wider button { width: auto; }
+}

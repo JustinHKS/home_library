@@ -1,0 +1,13 @@
+{% if results.owned or results.discover %}
+<section class="similar">
+  <h2>More like this</h2>
+  {% if results.owned %}
+  <p class="muted similar-label">On your shelves</p>
+  <ul class="rec-list rec-list-owned">{% for rec in results.owned %}{% include "partials/rec_card.html" %}{% endfor %}</ul>
+  {% endif %}
+  {% if results.discover %}
+  <p class="muted similar-label">Worth finding</p>
+  <ul class="rec-list">{% for rec in results.discover %}{% include "partials/rec_card.html" %}{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}

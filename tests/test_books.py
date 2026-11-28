@@ -124,7 +124,7 @@ def _form(token: str, **fields: str) -> dict[str, str]:
 
 
 def test_empty_library_page(auth_client: TestClient) -> None:
-    page = auth_client.get("/")
+    page = auth_client.get("/library")
     assert "Your library is empty" in page.text
 
 
@@ -197,9 +197,11 @@ def test_missing_book_404(auth_client: TestClient) -> None:
 def test_library_full_page_and_htmx_partial(auth_client: TestClient, db: Session) -> None:
     _book(db, "Dune", authors="Frank Herbert")
     _book(db, "Emma")
-    full = auth_client.get("/?q=dune")
+    full = auth_client.get("/library?q=dune")
     assert "<html" in full.text and "Dune" in full.text and "Emma" not in full.text
-    partial = auth_client.get("/?q=emma", headers={"HX-Request": "true", "HX-Target": "results"})
+    partial = auth_client.get(
+        "/library?q=emma", headers={"HX-Request": "true", "HX-Target": "results"}
+    )
     assert "<html" not in partial.text
     assert "Emma" in partial.text and "Dune" not in partial.text
     assert "Vary" in partial.headers
@@ -207,7 +209,7 @@ def test_library_full_page_and_htmx_partial(auth_client: TestClient, db: Session
 
 def test_library_escapes_titles(auth_client: TestClient, db: Session) -> None:
     _book(db, "<script>alert(1)</script>")
-    page = auth_client.get("/")
+    page = auth_client.get("/library")
     assert "<script>alert(1)</script>" not in page.text
     assert "&lt;script&gt;" in page.text
 
@@ -221,7 +223,7 @@ def test_odd_filter_ids_are_ignored_not_500(
 ) -> None:
     _book(db, "Dune")
     for param in ("genre", "location"):
-        response = auth_client.get(f"/?{param}={value}")
+        response = auth_client.get(f"/library?{param}={value}")
         assert response.status_code == 200, (param, value)
 
 

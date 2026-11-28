@@ -170,7 +170,7 @@ def test_admin_upload_flow(auth_client: TestClient, db: Session) -> None:
     book = db.query(Book).one()
     page = auth_client.get(f"/books/{book.id}")
     assert "eBook" in page.text and f"/books/{book.id}/download" in page.text
-    library = auth_client.get("/?format=ebook")
+    library = auth_client.get("/library?format=ebook")
     assert "ebook-badge" in library.text
 
 
