@@ -257,6 +257,8 @@ def _rank(
     index: RecIndex, q: Query, seeds: list[Item], qvec: Vector | None, relaxed: bool
 ) -> tuple[list[tuple[int, float, float, bool]], set[str]]:
     n = len(index.items)
+    if n == 0:  # empty library and pool: nothing to rank
+        return [], set()
     seed_keys = {s.key for s in seeds}
     seed_works = {s.work for s in seeds}
     seed_subjects: set[str] = set().union(*(s.subject_stems for s in seeds)) if seeds else set()

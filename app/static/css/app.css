@@ -432,62 +432,114 @@ img.scan-cover { padding: 0; background: var(--hairline); }
 .link-button.danger { color: var(--pico-del-color); }
 
 /* ---- Discover ------------------------------------------------------------------------------ */
-.discover-hero h1 { font-size: 1.6rem; margin: 0.5rem 0 0.9rem; }
-.ask-row { display: flex; gap: 0.5rem; }
-.ask-row input { margin: 0; flex: 1; min-width: 0; width: auto; font-size: 1.05rem; min-height: 3.2rem; border-radius: 999px; padding-left: 1.2rem; }
-.ask-row button { margin: 0; width: 3.2rem; height: 3.2rem; min-height: 0; padding: 0; border-radius: 50%;
-  display: grid; place-items: center; flex: 0 0 auto; }
-.suggestion-chips { padding: 0.75rem 0 0.25rem; }
-.suggestion-chips .chip { font-size: 0.85rem; padding: 0.4rem 0.85rem; cursor: pointer; }
-button.chip {
-  /* Pico sets --pico-color to the inverse (white) inside buttons; use the text colour. */
-  --pico-color: var(--pico-h1-color);
-  width: auto; min-height: 0; margin: 0; cursor: pointer; font-weight: 600;
-  background: var(--surface); color: var(--pico-h1-color); border: 1px solid var(--hairline);
+.discover-hero h1 { font-size: 1.55rem; line-height: 1.2; margin: 0.25rem 0 0.9rem; }
+/* One pill-shaped field: icon inside on the left, a small go-button inside on the right.
+   (Pico makes form buttons full-width, which made the old button wrap onto its own line.) */
+.ask { position: relative; display: block; margin: 0; }
+.ask input[type="search"] {
+  width: 100%; margin: 0; height: 3.25rem; padding: 0 3.6rem 0 2.9rem; border-radius: 999px;
+  font-size: 1.05rem; background-color: var(--surface); border: 1px solid var(--hairline);
+  background-image: none; /* drop Pico's own search icon */
 }
-.discover-results { margin-top: 1rem; }
+.ask input[type="search"]:focus { border-color: var(--pico-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pico-primary) 25%, transparent); }
+.ask-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--pico-muted-color); pointer-events: none; display: flex; }
+.ask .ask-go {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
+  width: 2.75rem; height: 2.75rem; min-height: 0; /* 44px tap target */ margin: 0; padding: 0; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.suggestion-chips { padding: 0.8rem 0 0.2rem; margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); padding-right: var(--gutter);
+  mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.suggestion-chips .chip, .suggestion-chips button.chip {
+  height: 2.75rem; padding: 0 0.9rem; font-size: 0.85rem; font-weight: 500; line-height: 1;
+  display: inline-flex; align-items: center; color: var(--pico-h1-color); background: var(--surface);
+  border: 1px solid var(--hairline); border-radius: 999px; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+button.chip { --pico-color: var(--pico-h1-color); width: auto; min-height: 0; margin: 0; }
+.suggestion-chips .chip-accent { background: color-mix(in srgb, var(--pico-primary) 16%, var(--surface)); border-color: color-mix(in srgb, var(--pico-primary) 40%, transparent); font-weight: 600; }
+.discover-results { margin-top: 1.1rem; }
 .discover-results.htmx-request { opacity: 0.55; transition: opacity 0.2s; }
-.understood { display: flex; gap: 0.45rem; align-items: flex-start; font-size: 0.9rem; color: var(--pico-muted-color);
-  margin: 0 0 1rem; }
+
+/* Home rows: big covers in horizontal, snapping rows (StoryGraph/Goodreads style). */
+.shelf-row { margin: 0 0 1.6rem; }
+.shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+.shelf-head h2 { font-size: 1.05rem; margin: 0; }
+.shelf-head small, .see-all { font-size: 0.8rem; }
+.see-all { text-decoration: none; }
+.covers-scroll { list-style: none; display: flex; gap: 0.85rem; overflow-x: auto; scroll-snap-type: x mandatory;
+  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 0.4rem; scrollbar-width: none;
+  scroll-padding-inline: var(--gutter); /* snap the first cover to the gutter, not the edge */ }
+.covers-scroll::-webkit-scrollbar { display: none; }
+.covers-scroll li { list-style: none; flex: 0 0 7.6rem; width: 7.6rem; min-width: 0; scroll-snap-align: start; margin: 0; }
+.cover-tile { display: flex; flex-direction: column; gap: 0.2rem; color: inherit; text-decoration: none; }
+.tile-cover { display: block; aspect-ratio: 2 / 3; border-radius: 0.4rem; overflow: hidden; background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); margin-bottom: 0.25rem; }
+.tile-cover img, .tile-cover .cover-placeholder { width: 100%; height: 100%; object-fit: cover; display: flex; }
+.tile-cover .cover-placeholder .t { font-size: 0.75rem; }
+.tile-title { font-size: 0.85rem; font-weight: 600; line-height: 1.2; color: var(--pico-h1-color);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile-meta { font-size: 0.75rem; color: var(--pico-muted-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-why { font-size: 0.7rem; color: var(--pico-primary); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.genre-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.genre-tile { display: flex; flex-direction: column; justify-content: flex-end; min-height: 4.6rem; padding: 0.7rem 0.8rem;
+  border-radius: 0.8rem; color: #fff; text-decoration: none; background: linear-gradient(150deg, #4b6a8f, #2b3f5a); }
+.genre-tile.h1 { background: linear-gradient(150deg, #8f5b4b, #5a342b); }
+.genre-tile.h2 { background: linear-gradient(150deg, #4b8f6a, #2b5a40); }
+.genre-tile.h3 { background: linear-gradient(150deg, #7a4b8f, #482b5a); }
+.genre-tile.h4 { background: linear-gradient(150deg, #8f7f4b, #5a4f2b); }
+.genre-tile.h5 { background: linear-gradient(150deg, #4b858f, #2b545a); }
+.genre-tile strong { font-size: 0.95rem; line-height: 1.2; }
+.genre-tile small { font-size: 0.75rem; opacity: 0.85; }
+
+/* Result cards (a question was asked). */
+.understood { display: flex; gap: 0.45rem; align-items: flex-start; font-size: 0.9rem; color: var(--pico-muted-color); margin: 0 0 1rem; }
 .understood .icon { margin-top: 0.15rem; }
-.rec-section h2, .similar h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--pico-muted-color); margin: 1.25rem 0 0.5rem; }
+.rec-section h2, .similar h2 { font-size: 1.05rem; margin: 1.25rem 0 0.4rem; }
 .rec-list { list-style: none; padding: 0; margin: 0; }
-.rec-card { list-style: none; display: flex; gap: 0.85rem; padding: 0.75rem 0; border-bottom: 1px solid var(--hairline); }
-.rec-cover { flex: 0 0 4.6rem; display: block; }
+.rec-card { list-style: none; display: flex; gap: 0.85rem; padding: 0.8rem 0; border-bottom: 1px solid var(--hairline); margin: 0; }
+.rec-cover { flex: 0 0 4.8rem; display: block; }
 .rec-cover img, .rec-cover .cover-placeholder {
-  width: 4.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.3rem; display: flex;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); background: var(--surface);
+  width: 4.8rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.35rem; display: flex;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); background: var(--surface);
 }
 .rec-cover .cover-placeholder { padding: 0.35rem; }
 .rec-cover .cover-placeholder .t { font-size: 0.6rem; -webkit-line-clamp: 6; }
 .rec-body { flex: 1; min-width: 0; }
-.rec-title { margin: 0; font-weight: 600; line-height: 1.25; }
+.rec-title { margin: 0; font-weight: 600; line-height: 1.25; color: var(--pico-h1-color); }
 .rec-title a { color: inherit; text-decoration: none; }
-.rec-author { margin: 0.1rem 0 0.35rem; font-size: 0.85rem; color: var(--pico-muted-color); }
-.rec-why { list-style: none; padding: 0; margin: 0 0 0.4rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.rec-why li { list-style: none; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px;
-  background: color-mix(in srgb, var(--pico-primary) 10%, transparent); color: var(--pico-color); margin: 0; }
-.rec-actions { display: flex; gap: 1rem; font-size: 0.85rem; align-items: center; flex-wrap: wrap; }
+.rec-author { margin: 0.1rem 0 0.4rem; font-size: 0.85rem; color: var(--pico-muted-color); }
+.rec-why { list-style: none; padding: 0; margin: 0 0 0.45rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.rec-why li { list-style: none; font-size: 0.72rem; padding: 0.15rem 0.55rem; border-radius: 999px; margin: 0;
+  background: color-mix(in srgb, var(--pico-primary) 14%, transparent); color: var(--pico-h1-color); }
+.rec-actions { display: flex; gap: 1.1rem; font-size: 0.85rem; align-items: center; flex-wrap: wrap; }
 .rec-where { display: inline-flex; gap: 0.3rem; align-items: center; color: var(--pico-muted-color); }
-.rec-link { text-decoration: none; }
-/* Owned picks: a horizontal row of covers on phones. */
-.rec-list-owned { display: flex; gap: 0.8rem; overflow-x: auto; padding-bottom: 0.5rem; scroll-snap-type: x mandatory; }
-.rec-list-owned .rec-card { flex: 0 0 8.5rem; flex-direction: column; border: none; padding: 0; scroll-snap-align: start; }
+.rec-link { text-decoration: none; font-weight: 500; }
+.rec-list-owned { display: flex; gap: 0.85rem; overflow-x: auto; padding-bottom: 0.5rem; scroll-snap-type: x mandatory;
+  margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); padding-right: var(--gutter); scrollbar-width: none;
+  scroll-padding-inline: var(--gutter); }
+.rec-list-owned .rec-card { flex: 0 0 7.6rem; width: 7.6rem; min-width: 0; flex-direction: column; border: none; padding: 0; scroll-snap-align: start; gap: 0.35rem; }
+.rec-list-owned .rec-where { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .rec-list-owned .rec-cover, .rec-list-owned .rec-cover img, .rec-list-owned .rec-cover .cover-placeholder { width: 100%; flex-basis: auto; }
-.rec-list-owned .rec-why li { font-size: 0.7rem; }
 .rec-list-owned .rec-title { font-size: 0.85rem; }
+.rec-list-owned .rec-author { font-size: 0.75rem; margin-bottom: 0.25rem; }
+.rec-list-owned .rec-why li { font-size: 0.68rem; }
+.rec-list-owned .rec-actions { font-size: 0.75rem; }
 .search-wider { margin-top: 1.25rem; }
 .search-wider button { width: 100%; display: inline-flex; justify-content: center; gap: 0.4rem; align-items: center; }
-.pool-empty { margin-top: 1rem; }
+.pool-empty { margin-top: 0.5rem; }
+.pool-empty p { font-size: 0.9rem; }
 .similar-slot { margin-top: 1.5rem; }
 .similar { margin-top: 1.5rem; grid-column: 1 / -1; }
 .similar-label { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
 @media (min-width: 768px) {
   .discover-hero { max-width: 44rem; }
+  .covers-scroll li, .rec-list-owned .rec-card { flex-basis: 9rem; width: 9rem; }
+  .discover-hero h1 { font-size: 2rem; }
+  .genre-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rec-list:not(.rec-list-owned) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
   .search-wider button { width: auto; }
 }
+
 .upload-progress progress { width: 100%; margin: 0.5rem 0 0.25rem; }
 .upload-status { font-size: 0.9rem; margin: 0 0 0.75rem; }
 .upload-summary { padding: 0.8rem 1rem; border-radius: var(--pico-border-radius); margin: 1rem 0; border: 1px solid var(--hairline); }

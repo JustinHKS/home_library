@@ -329,6 +329,7 @@ def test_owned_picks_keep_limits_when_pool_is_thin(index: RecIndex) -> None:
 def test_empty_htmx_question_returns_fragment(auth_client: TestClient, rec_app: FastAPI) -> None:
     page = auth_client.get("/?q=", headers={"HX-Request": "true", "HX-Target": "discover-results"})
     assert "<html" not in page.text
+    assert "New on your shelves" in page.text  # clearing the question brings the home rows back
 
 
 def test_refresh_runs_once(auth_client: TestClient, rec_app: FastAPI) -> None:
@@ -337,3 +338,16 @@ def test_refresh_runs_once(auth_client: TestClient, rec_app: FastAPI) -> None:
     response = auth_client.post("/discover/refresh", headers={"X-CSRF-Token": token})
     assert response.status_code in (204, 409)
     assert rec_app.state.rec_refreshing is True
+
+
+def test_empty_library_does_not_crash(db: Session) -> None:
+    empty = build_index(db, EMB)
+    assert engine.recommend(empty, EMB, "anything good").discover == []
+    assert engine.surprise(empty, EMB, random.Random(1)).discover == []  # noqa: S311
+
+
+def test_home_page_rows(auth_client: TestClient, rec_app: FastAPI) -> None:
+    page = auth_client.get("/")
+    assert "New on your shelves" in page.text and "Browse by genre" in page.text
+    assert "Picked for you" in page.text  # the fixture pool has candidates
+    assert 'class="ask-go"' in page.text

@@ -4,33 +4,27 @@
 {% block content %}
 <section class="discover-hero">
   <h1>What should we read next?</h1>
-  <form id="discover-form" method="get" action="/" role="search"
+  <form id="discover-form" class="ask" method="get" action="/" aria-label="Ask for a book"
         hx-get="/" hx-target="#discover-results" hx-push-url="true" hx-indicator="#discover-results">
-    <label for="ask" class="visually-hidden">Ask for a book</label>
-    <div class="ask-row">
-      <input id="ask" name="q" value="{{ q }}" placeholder="e.g. {{ example }}" autocomplete="off" enterkeyhint="search" maxlength="300">
-      <button type="submit" aria-label="Ask">{{ icon("search", 20) }}</button>
-    </div>
+    <span class="ask-icon" aria-hidden="true">{{ icon("search", 20) }}</span>
+    <input id="ask" name="q" value="{{ q }}" type="search" placeholder="Try “{{ example }}”"
+           autocomplete="off" enterkeyhint="search" maxlength="300" aria-label="Ask for a book">
+    <button type="submit" class="ask-go" aria-label="Ask">{{ icon("chevron-right", 20) }}</button>
   </form>
-  <div class="chips suggestion-chips">
-    <button type="button" class="chip" hx-get="/discover/surprise" hx-target="#discover-results" hx-indicator="#discover-results">✨ Surprise me</button>
+  <div class="chips suggestion-chips" aria-label="Suggestions">
+    <button type="button" class="chip chip-accent" hx-get="/discover/surprise" hx-target="#discover-results"
+            hx-indicator="#discover-results">✨ Surprise me</button>
     {% for s in suggestions %}
     <a class="chip" href="/?q={{ s|urlencode }}" hx-get="/?q={{ s|urlencode }}" hx-target="#discover-results" hx-push-url="true">{{ s }}</a>
     {% endfor %}
   </div>
 </section>
 
-{% if pool_size == 0 %}
-<article class="pool-empty">
-  <p><strong>The discovery pool is empty.</strong> Recommendations from your own shelves still work;
-    suggestions of new books appear after the pool is filled from Open Library.</p>
-  {% if is_admin %}
-  <button type="button" class="secondary" hx-post="/discover/refresh">Fill it now (10–30 min)</button>
-  {% else %}<p class="muted"><small>An admin can fill it from Discover.</small></p>{% endif %}
-</article>
-{% endif %}
-
 <div id="discover-results" class="discover-results" aria-live="polite">
-  {% if results %}{% with q=q %}{% include "partials/discover_results.html" %}{% endwith %}{% endif %}
+  {% if results %}
+    {% include "partials/discover_results.html" %}
+  {% else %}
+    {% include "partials/discover_home.html" %}
+  {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,66 @@
+{% from "icons.html" import icon %}
+{# The landing view before anything is asked (also swapped back in when the question is cleared). #}
+{% if picks %}
+<section class="shelf-row">
+  <div class="shelf-head"><h2>Picked for you</h2><small class="muted">{{ "based on your shelves" if recent else "popular picks" }}</small></div>
+  <ul class="covers-scroll">
+    {% for rec in picks %}
+    {% set it = rec.item %}
+    <li>
+      {% if it.ol_key %}<a href="https://openlibrary.org{{ it.ol_key }}" target="_blank" rel="noopener noreferrer" class="cover-tile">{% else %}<div class="cover-tile">{% endif %}
+        <span class="tile-cover">{% if it.cover_url %}<img src="{{ it.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="cover-placeholder h{{ loop.index % 6 }}"><span class="t">{{ it.title }}</span></span>{% endif %}</span>
+        <span class="tile-title">{{ it.title }}</span>
+        <span class="tile-meta">{{ it.first_author }}</span>
+        {% if rec.reasons %}<span class="tile-why">{{ rec.reasons[0] }}</span>{% endif %}
+      {% if it.ol_key %}</a>{% else %}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if recent %}
+<section class="shelf-row">
+  <div class="shelf-head"><h2>New on your shelves</h2><a href="/library" class="see-all">See all</a></div>
+  <ul class="covers-scroll">
+    {% for it in recent %}
+    <li>
+      <a href="/books/{{ it.ref_id }}" class="cover-tile">
+        <span class="tile-cover">{% if it.cover_url %}<img src="{{ it.cover_url }}" alt="" loading="lazy">{% else %}<span class="cover-placeholder h{{ it.ref_id % 6 }}"><span class="t">{{ it.title }}</span></span>{% endif %}</span>
+        <span class="tile-title">{{ it.title }}</span>
+        <span class="tile-meta">{{ it.location or "No location" }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if genre_tiles %}
+<section class="shelf-row">
+  <div class="shelf-head"><h2>Browse by genre</h2></div>
+  <div class="genre-tiles">
+    {% for name, count in genre_tiles %}
+    <a class="genre-tile h{{ loop.index % 6 }}" href="/?q={{ ('A great ' ~ name|lower ~ ' book')|urlencode }}"
+       hx-get="/?q={{ ('A great ' ~ name|lower ~ ' book')|urlencode }}" hx-target="#discover-results" hx-push-url="true">
+      <strong>{{ name }}</strong><small>{{ count }} on your shelves</small>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if pool_size == 0 %}
+<article class="pool-empty">
+  <p><strong>Suggestions of new books are on their way.</strong> The discovery pool fills from Open Library
+    {% if is_admin %}after a refresh.{% else %}soon.{% endif %} Asking still works with your own shelves.</p>
+  {% if is_admin %}<button type="button" class="secondary" hx-post="/discover/refresh">Fill it now (10–40 min)</button>{% endif %}
+</article>
+{% endif %}
+
+{% if not recent %}
+<div class="empty-state">
+  <p>Add a few books (scan them or type them in) and this page will start suggesting what to read next.</p>
+  <div class="actions"><a role="button" href="/scan">{{ icon("scan", 18) }} Scan books</a></div>
+</div>
+{% endif %}

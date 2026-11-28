@@ -2,6 +2,7 @@
 
 import asyncio
 import random
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request
@@ -10,6 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from app.auth import require_admin
 from app.routers.deps import PROTECTED, Db, HttpClient
 from app.services.recs import engine, pool
+from app.services.recs.embed import Embedder
 from app.services.recs.index import RecIndex
 from app.services.recs.query import parse
 from app.services.recs.service import embedder_for, index_for
@@ -42,6 +44,35 @@ def _suggestions(index: RecIndex, rng: random.Random) -> list[str]:
     return chips[:6]
 
 
+def _home_sections(
+    index: RecIndex, embedder: Embedder | None, request: Request
+) -> dict[str, object]:
+    """What the landing page shows before anyone types: something to tap straight away."""
+    user_id = getattr(request.state.user, "id", 0)
+    # Same picks all day for a given person (stable while browsing), fresh tomorrow.
+    seed = f"{date.today().isoformat()}-{user_id}"
+    # Ranking the pool three times is slow on a Pi: cache per person, day and index build.
+    state = request.app.state
+    if not hasattr(state, "home_picks"):
+        state.home_picks = {}
+    cache: dict[tuple[str, int], list[engine.Rec]] = state.home_picks
+    key = (seed, id(index))
+    if key not in cache:
+        if len(cache) > 50:
+            cache.clear()
+        rng = random.Random(seed)  # noqa: S311
+        cache[key] = engine.surprise(index, embedder, rng).discover[:10]
+    picks = cache[key]
+    owned = [i for i in index.items if i.owned]
+    recent = sorted(owned, key=lambda i: i.ref_id, reverse=True)[:10]
+    counts: dict[str, int] = {}
+    for item in owned:
+        if item.genre:
+            counts[item.genre] = counts.get(item.genre, 0) + 1
+    genres = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:8]
+    return {"picks": picks, "recent": recent, "genre_tiles": genres}
+
+
 def _results_context(request: Request, results: engine.Results, q: str) -> dict[str, object]:
     return {
         "results": results,
@@ -56,8 +87,11 @@ def discover(
 ) -> HTMLResponse:
     state = request.app.state
     index = index_for(state, db)
-    results = engine.recommend(index, embedder_for(state), q) if q.strip() else None
+    embedder = embedder_for(state)
+    results = engine.recommend(index, embedder, q) if q.strip() else None
+    home = _home_sections(index, embedder, request) if results is None else {}
     context = {
+        **home,
         "active": "discover",
         "q": q,
         "results": results,
@@ -69,8 +103,10 @@ def discover(
     }
     # htmx swaps just the results; a normal request (or shared link) gets the whole page.
     if request.headers.get("HX-Target") == "discover-results":
-        if results is None:  # an empty question: clear the results, don't nest the page
-            response: HTMLResponse = HTMLResponse("")
+        if results is None:  # an empty question: back to the home rows, don't nest the page
+            response: HTMLResponse = templates.TemplateResponse(
+                request, "partials/discover_home.html", context
+            )
         else:
             response = templates.TemplateResponse(
                 request, "partials/discover_results.html", _results_context(request, results, q)
@@ -140,7 +176,7 @@ def refresh(request: Request, background: BackgroundTasks) -> Response:
     background.add_task(_refresh_job, state)
     flash(
         request,
-        "Refreshing the discovery pool in the background. This takes 10-30 minutes.",
+        "Refreshing the discovery pool in the background. This takes 10-40 minutes.",
         "info",
     )
     return Response(status_code=204, headers={"HX-Redirect": "/"})
