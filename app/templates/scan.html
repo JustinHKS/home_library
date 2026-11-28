@@ -61,6 +61,6 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', path='vendor/zxing-browser.min.js') }}" defer></script>
-<script src="{{ url_for('static', path='js/scan.js') }}" defer></script>
+<script src="{{ static_url('vendor/zxing-browser.min.js') }}" defer></script>
+<script src="{{ static_url('js/scan.js') }}" defer></script>
 {% endblock %}

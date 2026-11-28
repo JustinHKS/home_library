@@ -1,8 +1,11 @@
 """Shared Jinja2 environment and small helpers every page uses.
 
-Every template gets `csrf_token`, `current_user` and `flashes` (one-time notices).
+Every template gets `csrf_token`, `current_user` and `flashes` (one-time notices), plus
+`static_url()` for cache-busted asset links.
 """
 
+import hashlib
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -12,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from app.auth import csrf_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 _FLASH_KEY = "_flashes"
 
 FlashCategory = Literal["success", "error", "info"]
@@ -60,6 +64,27 @@ def _copy_places(copies: list[Any]) -> str:
     return ", ".join(f"{n} {place}" for place, n in counts.items())
 
 
+@lru_cache(maxsize=256)
+def _fingerprint(file: Path, mtime_ns: int, size: int) -> str:
+    """First 10 hex chars of the file's SHA-256. `mtime_ns` and `size` are only part of the
+    cache key, so an edited file (dev, --reload) gets a new fingerprint."""
+    return hashlib.sha256(file.read_bytes()).hexdigest()[:10]
+
+
+def static_url(path: str) -> str:
+    """`/static/<path>?v=<content hash>`.
+
+    Cloudflare and browsers cache CSS and JS for hours (Cloudflare's default 4 h browser
+    TTL), so after a deploy phones kept the old stylesheet. A URL that changes whenever the
+    file's contents change can't be served stale: no cache has seen it before."""
+    file = (STATIC_DIR / path).resolve()
+    if not file.is_relative_to(STATIC_DIR) or not file.is_file():
+        raise ValueError(f"No static file {path!r}")
+    stat = file.stat()
+    return f"/static/{path}?v={_fingerprint(file, stat.st_mtime_ns, stat.st_size)}"
+
+
 templates = Jinja2Templates(directory=TEMPLATES_DIR, context_processors=[_common_context])
 templates.env.filters["dict_without_empty"] = _dict_without_empty
 templates.env.filters["copy_places"] = _copy_places
+templates.env.globals["static_url"] = static_url

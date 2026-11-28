@@ -206,3 +206,60 @@ def test_backup_cli_rejects_keep_zero(app: FastAPI, capsys: pytest.CaptureFixtur
 
     with pytest.raises(SystemExit):
         main(["backup", "--keep", "0"], session_factory=app.state.sessionmaker)
+
+
+# --- Static asset cache busting -------------------------------------------------------------
+
+
+def test_pages_link_static_files_with_a_content_hash(client: TestClient) -> None:
+    """Cloudflare caches CSS/JS for hours; a content hash in the URL makes a deploy visible
+    straight away instead of serving the old stylesheet."""
+    import hashlib
+    import re
+
+    from app.templating import STATIC_DIR
+
+    html = client.get("/login").text
+    match = re.search(r'href="/static/css/app\.css\?v=([0-9a-f]{10})"', html)
+    assert match is not None
+    expected = hashlib.sha256((STATIC_DIR / "css/app.css").read_bytes()).hexdigest()[:10]
+    assert match.group(1) == expected
+    assert client.get(f"/static/css/app.css?v={match.group(1)}").status_code == 200
+    assert 'src="/static/js/app.js?v=' in html
+
+
+def test_static_url_changes_when_the_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from app import templating
+
+    (tmp_path / "a.css").write_text("body{}")
+    monkeypatch.setattr(templating, "STATIC_DIR", tmp_path)
+    first = templating.static_url("a.css")
+    (tmp_path / "a.css").write_text("body{color:red}")
+    os.utime(tmp_path / "a.css", ns=(1, 2))  # make sure the mtime differs too
+    assert templating.static_url("a.css") != first
+    with pytest.raises(ValueError):
+        templating.static_url("../secret")
+    with pytest.raises(ValueError):
+        templating.static_url("missing.css")
+
+
+def test_static_url_cache_is_per_file_not_per_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two static dirs with a same-named file and identical mtime must not share a hash."""
+    import os
+
+    from app import templating
+
+    for name, body in (("one", "a{}"), ("two", "b{}")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "x.css").write_text(body)
+        os.utime(tmp_path / name / "x.css", ns=(5, 5))
+    monkeypatch.setattr(templating, "STATIC_DIR", tmp_path / "one")
+    first = templating.static_url("x.css")
+    monkeypatch.setattr(templating, "STATIC_DIR", tmp_path / "two")
+    assert templating.static_url("x.css") != first

@@ -9,15 +9,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Library">
-  <link rel="icon" href="{{ url_for('static', path='icons/icon.svg') }}" type="image/svg+xml">
-  <link rel="icon" href="{{ url_for('static', path='icons/favicon-32.png') }}" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="{{ url_for('static', path='icons/apple-touch-icon.png') }}">
-  <link rel="manifest" href="{{ url_for('static', path='manifest.webmanifest') }}">
+  <link rel="icon" href="{{ static_url('icons/icon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ static_url('icons/favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{{ static_url('icons/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ static_url('manifest.webmanifest') }}">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='vendor/pico.min.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
-  <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
-  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ static_url('vendor/pico.min.css') }}">
+  <link rel="stylesheet" href="{{ static_url('css/app.css') }}">
+  <script src="{{ static_url('vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ static_url('js/app.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 {# htmx copies hx-headers onto every request it makes, so each htmx POST carries the CSRF token. #}

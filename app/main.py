@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, status
@@ -32,9 +31,7 @@ from app.security import add_security_headers
 from app.services.lookup import make_client
 from app.services.recs.index import IndexCache
 from app.services.recs.service import warm_up
-from app.templating import templates
-
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+from app.templating import STATIC_DIR, templates
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
