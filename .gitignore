@@ -1,6 +1,8 @@
 # Secrets and runtime data
 .env
-data/
+# data/ is kept (empty) so Docker bind-mounts it as your user, not root.
+data/*
+!data/.gitkeep
 backups/
 
 # Python

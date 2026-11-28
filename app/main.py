@@ -1,35 +1,57 @@
 """FastAPI application factory."""
 
 from pathlib import Path
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, status
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
 
+from app.auth import LoginRateLimiter, LoginRequiredError
 from app.config import Settings, get_settings
+from app.db import make_engine, make_sessionmaker
+from app.routers import auth, pages
+from app.templating import templates
 
-BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=BASE_DIR / "templates")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None)
+    app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
+
+    engine = make_engine(settings)
     app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessionmaker = make_sessionmaker(engine)
+    app.state.login_limiter = LoginRateLimiter()
     templates.env.globals["app_name"] = settings.app_name
 
-    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        session_cookie="library_session",
+        max_age=settings.session_max_age_days * 24 * 60 * 60,
+        same_site="lax",
+        https_only=settings.https_only,
+    )
+
+    @app.exception_handler(LoginRequiredError)
+    def _redirect_to_login(request: Request, exc: LoginRequiredError) -> Response:
+        login_url = "/login?" + urlencode({"next": exc.next_path})
+        if request.headers.get("HX-Request"):  # htmx: ask the browser to do a full redirect
+            return Response(
+                status_code=status.HTTP_204_NO_CONTENT, headers={"HX-Redirect": login_url}
+            )
+        return RedirectResponse(login_url, status_code=status.HTTP_303_SEE_OTHER)
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/", response_class=HTMLResponse)
-    def index(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(request, "index.html", {"active": "library"})
-
+    app.include_router(auth.router)
+    app.include_router(pages.router)
     return app
-
-
-app = create_app()

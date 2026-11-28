@@ -9,15 +9,24 @@
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
   <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
 </head>
-<body>
+{# htmx copies hx-headers onto every request it makes, so each htmx POST carries the CSRF token. #}
+<body hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
   <header class="topbar container">
     <nav>
       <ul><li><a href="/" class="brand">{{ app_name }}</a></li></ul>
-      <ul class="nav-desktop">
-        <li><a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a></li>
-        <li><a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a></li>
-        <li><a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a></li>
+      {% if current_user %}
+      <ul>
+        <li class="nav-desktop"><a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a></li>
+        <li class="nav-desktop"><a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a></li>
+        <li class="nav-desktop"><a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a></li>
+        <li>
+          <form method="post" action="/logout" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary outline" title="Signed in as {{ current_user.username }}">Sign out</button>
+          </form>
+        </li>
       </ul>
+      {% endif %}
     </nav>
   </header>
 
@@ -25,10 +34,12 @@
     {% block content %}{% endblock %}
   </main>
 
+  {% if current_user %}
   <nav class="nav-mobile" aria-label="Primary">
     <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a>
     <a href="/scan" class="nav-scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a>
     <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a>
   </nav>
+  {% endif %}
 </body>
 </html>

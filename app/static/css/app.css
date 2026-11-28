@@ -45,3 +45,9 @@ main.container { padding-top: 1.5rem; }
   .nav-mobile a[aria-current="page"] { color: var(--pico-primary); font-weight: 600; }
   .nav-mobile .nav-scan { font-weight: 600; }
 }
+
+/* Login */
+.login-card { max-width: 24rem; margin: 3rem auto; }
+.form-error { color: var(--pico-del-color); }
+.logout-form { margin: 0; }
+.logout-form button { margin: 0; padding: 0.35rem 0.75rem; font-size: 0.85rem; }

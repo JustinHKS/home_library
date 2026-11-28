@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import PositiveInt, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Placeholder so `uv run` works out of the box locally; rejected in production (see below).
@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     https_only: bool = False
     google_books_api_key: str | None = None
     log_level: str = "INFO"
+    session_max_age_days: PositiveInt = 30
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.data_dir / 'library.db'}"
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> "Settings":

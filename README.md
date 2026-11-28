@@ -13,7 +13,7 @@ Requires [uv](https://docs.astral.sh/uv/) and, optionally, Docker.
 ```bash
 cp .env.example .env
 uv sync                                # creates .venv with Python 3.13 and dependencies
-uv run uvicorn app.main:app --reload   # http://localhost:8000
+uv run uvicorn --factory app.main:create_app --reload   # http://localhost:8000
 ```
 
 Or with Docker:

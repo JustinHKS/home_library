@@ -30,13 +30,13 @@ Runtime data (`data/library.db`, `data/covers/`) and `backups/` are gitignored.
 ## Commands
 ```
 uv sync                                   # install deps
-uv run uvicorn app.main:app --reload      # run locally → http://localhost:8000
+uv run uvicorn --factory app.main:create_app --reload      # run locally → http://localhost:8000
 docker compose up                         # dev in Docker (bind-mount, reload)
 uv run pytest                             # tests
 uv run ruff check --fix && uv run ruff format
-uv run mypy app
+uv run mypy app tests migrations
 uv run alembic revision --autogenerate -m "msg" && uv run alembic upgrade head
-uv run python -m app.cli create-user <name>   # also: seed-genres
+uv run python -m app.cli create-user <name>   # also: set-password, delete-user, list-users
 docker buildx build --platform linux/arm64 .  # verify Pi build
 ```
 
@@ -52,7 +52,10 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - **Genre suggestion:** a pure function that scores Open Library/Google subjects against each genre's keywords. The user confirms or changes the genre with one tap.
 - **Duplicates:** warn ("You already have N copies…") but never block.
 - **Covers:** downloaded in a background task after save, resized to ≤600px JPEG, stored in `data/covers/<book_id>.jpg`, with a placeholder on failure.
-- **Security:** every route except `/login` and `/healthz` requires login. CSRF on all POSTs, login rate limiting, and `Secure` cookies when `HTTPS_ONLY=true`.
+- **Security:** every route except `/login` and `/healthz` requires login. Logged-in routers declare `dependencies=[Depends(require_user), Depends(verify_csrf)]`. CSRF on all POSTs (hidden `csrf_token` field, or the `X-CSRF-Token` header that `base.html` sets for htmx). `Secure` cookies when `HTTPS_ONLY=true`, and the app refuses the placeholder `SECRET_KEY` in that mode.
+- **Sessions** are Starlette signed cookies, so the server can't revoke one. Each session stores a fingerprint of the password hash, so changing a password logs out every device.
+- **Login rate limit:** 5 attempts per **username** per 15 minutes, counted before the password check. Not per IP: behind Docker and Tailscale every client appears to come from the same address.
+- **App factory:** there's no module-level `app`. Run with `uvicorn --factory app.main:create_app`. Tests build the app with temp settings and create the schema via Alembic, not `create_all`, so migrations are always exercised.
 - **HTTPS:** Tailscale handles it in dev and prod (`tailscale serve --bg 8000`). Everyday dev uses the typed-ISBN box on `localhost`. Real phone camera tests go through `tailscale serve` on the laptop.
 - **Deploy:** the Pi pulls the image from GHCR and runs `deploy/docker-compose.prod.yml` (bound to 127.0.0.1:8000, `./data` volume). The container runs `alembic upgrade head` on start.
 - **Backups:** `scripts/backup.sh` runs nightly from host cron. It uses `sqlite3 .backup` (never `cp` on a live DB) plus a tar of covers, and keeps 14 copies.
