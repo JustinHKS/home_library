@@ -65,7 +65,11 @@ def member(db: Session) -> User:
 
 
 def get_csrf(client: TestClient, path: str = "/login") -> str:
-    match = re.search(r'name="csrf_token" value="([^"]+)"', client.get(path).text)
+    """Read the CSRF token from a page: a hidden form field, or the htmx header on <body>."""
+    html = client.get(path).text
+    match = re.search(r'name="csrf_token" value="([^"]+)"', html) or re.search(
+        r'"X-CSRF-Token": "([^"]+)"', html
+    )
     assert match, f"no CSRF token on {path}"
     return match.group(1)
 

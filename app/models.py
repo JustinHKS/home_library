@@ -129,6 +129,9 @@ class Book(Base):
     cover_path: Mapped[str | None] = mapped_column(String(255))
     cover_url_source: Mapped[str | None] = mapped_column(String(1000))
     notes: Mapped[str] = mapped_column(Text, default="")
+    # From the ISBN lookup; the recommender (M10) matches on these.
+    subjects: Mapped[str] = mapped_column(Text, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
     genre_id: Mapped[int | None] = mapped_column(ForeignKey("genres.id", ondelete="SET NULL"))
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id", ondelete="SET NULL"))
     added_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

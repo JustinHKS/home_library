@@ -1,0 +1,53 @@
+{% from "macros.html" import cover %}
+{% from "icons.html" import icon %}
+{% set f = results.filters %}
+{% macro page_url(n) -%}
+/?{{ {"q": f.q, "genre": f.genre, "location": f.location, "sort": f.sort, "page": n}|dict_without_empty|urlencode }}
+{%- endmacro %}
+
+{% if f.active %}
+<div class="chips" aria-label="Active filters">
+  {% if f.q %}<a class="chip" href="/?{{ {'genre': f.genre, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">“{{ f.q }}” {{ icon("x") }}</a>{% endif %}
+  {% for g in genres if f.genre == g.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ g.name }} {{ icon("x") }}</a>{% endfor %}
+  {% if f.genre == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'location': f.location, 'sort': f.sort}|dict_without_empty|urlencode }}">No genre {{ icon("x") }}</a>{% endif %}
+  {% for loc in locations if f.location == loc.id|string %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'sort': f.sort}|dict_without_empty|urlencode }}">{{ loc.label }} {{ icon("x") }}</a>{% endfor %}
+  {% if f.location == 'none' %}<a class="chip" href="/?{{ {'q': f.q, 'genre': f.genre, 'sort': f.sort}|dict_without_empty|urlencode }}">No location {{ icon("x") }}</a>{% endif %}
+</div>
+{% endif %}
+
+<p class="result-count muted">
+  {{ results.total }} book{{ '' if results.total == 1 else 's' }}{% if f.active %} found{% endif %}
+  {% if results.total and f.active %}· <a href="/export.csv?{{ {'q': f.q, 'genre': f.genre, 'location': f.location}|dict_without_empty|urlencode }}">export these</a>{% endif %}
+</p>
+
+{% if results.items %}
+<ul class="book-grid">
+  {% for book in results.items %}
+  <li>
+    <a href="/books/{{ book.id }}" class="book-card">
+      {{ cover(book) }}
+      <p class="book-title">{{ book.title }}</p>
+      <p class="book-author">{{ book.authors or "Unknown author" }}</p>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if results.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if results.page > 1 %}
+  <a role="button" class="secondary outline" href="{{ page_url(results.page - 1) }}"
+     hx-get="{{ page_url(results.page - 1) }}" hx-target="#results" hx-push-url="true" hx-swap="innerHTML show:window:top">{{ icon("chevron-left", 18) }} Prev</a>
+  {% else %}<span class="disabled">{{ icon("chevron-left", 18) }} Prev</span>{% endif %}
+  <span class="muted">{{ results.page }} / {{ results.pages }}</span>
+  {% if results.page < results.pages %}
+  <a role="button" class="secondary outline" href="{{ page_url(results.page + 1) }}"
+     hx-get="{{ page_url(results.page + 1) }}" hx-target="#results" hx-push-url="true" hx-swap="innerHTML show:window:top">Next {{ icon("chevron-right", 18) }}</a>
+  {% else %}<span class="disabled">Next {{ icon("chevron-right", 18) }}</span>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<section class="empty-state">
+  <p>No books match. Try a different search or <a href="/">clear the filters</a>.</p>
+</section>
+{% endif %}

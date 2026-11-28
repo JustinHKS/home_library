@@ -1,9 +1,12 @@
-<!doctype html>
+{% from "icons.html" import icon %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13171f" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='vendor/pico.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
@@ -12,40 +15,25 @@
   {% block head %}{% endblock %}
 </head>
 {# htmx copies hx-headers onto every request it makes, so each htmx POST carries the CSRF token. #}
-<body hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
-  <header class="topbar container">
-    <nav>
-      <ul><li><a href="/" class="brand">{{ app_name }}</a></li></ul>
+<body hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}' class="{% if current_user %}has-tabbar{% endif %}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      {% block topbar_left %}<a href="/" class="brand">{{ app_name }}</a>{% endblock %}
       {% if current_user %}
-      <ul>
-        <li class="nav-desktop"><a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a></li>
-        <li class="nav-desktop"><a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a></li>
-        <li class="nav-desktop"><a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a></li>
-        <li>
-          <details class="dropdown">
-            <summary>Menu</summary>
-            <ul dir="rtl">
-              <li><a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>Shelves</a></li>
-              <li><a href="/genres" {% if active == 'genres' %}aria-current="page"{% endif %}>Genres</a></li>
-              <li><a href="/export.csv">Export CSV</a></li>
-              {% if current_user.is_admin %}
-              <li><a href="/admin/invites" {% if active == 'invites' %}aria-current="page"{% endif %}>Invite people</a></li>
-              {% endif %}
-              <li>
-                <form method="post" action="/logout" class="logout-form">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button type="submit" class="link-button">Sign out ({{ current_user.username }})</button>
-                </form>
-              </li>
-            </ul>
-          </details>
-        </li>
-      </ul>
+      <nav class="nav-desktop" aria-label="Primary">
+        <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a>
+        <a href="/scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a>
+        <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a>
+        <a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>Shelves</a>
+        <a href="/genres" {% if active == 'genres' %}aria-current="page"{% endif %}>Genres</a>
+        <a href="/more" {% if active == 'more' %}aria-current="page"{% endif %}>More</a>
+      </nav>
       {% endif %}
-    </nav>
+      {% block topbar_right %}{% endblock %}
+    </div>
   </header>
 
-  <main class="container">
+  <main class="page">
     {% for category, message in flashes %}
     <p class="flash flash-{{ category }}" role="status">{{ message }}</p>
     {% endfor %}
@@ -53,10 +41,12 @@
   </main>
 
   {% if current_user %}
-  <nav class="nav-mobile" aria-label="Primary">
-    <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>Library</a>
-    <a href="/scan" class="nav-scan" {% if active == 'scan' %}aria-current="page"{% endif %}>Scan</a>
-    <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>Add</a>
+  <nav class="tabbar" aria-label="Primary">
+    <a href="/" {% if active == 'library' %}aria-current="page"{% endif %}>{{ icon("library") }}<span>Library</span></a>
+    <a href="/books/new" {% if active == 'add' %}aria-current="page"{% endif %}>{{ icon("plus") }}<span>Add</span></a>
+    <a href="/scan" class="tab-scan" {% if active == 'scan' %}aria-current="page"{% endif %}>{{ icon("scan", 28) }}<span>Scan</span></a>
+    <a href="/locations" {% if active == 'locations' %}aria-current="page"{% endif %}>{{ icon("shelf") }}<span>Shelves</span></a>
+    <a href="/more" {% if active in ('more', 'genres', 'invites') %}aria-current="page"{% endif %}>{{ icon("more") }}<span>More</span></a>
   </nav>
   {% endif %}
   {% block scripts %}{% endblock %}

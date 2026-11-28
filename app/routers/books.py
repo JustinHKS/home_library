@@ -1,0 +1,166 @@
+"""Library browsing, book detail, and manual add/edit/delete."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+
+from app.auth import CurrentUser
+from app.models import Book
+from app.routers.deps import PROTECTED, Db, remember_location, remembered_location
+from app.services import books as svc
+from app.services import genres as genre_svc
+from app.services import locations as location_svc
+from app.templating import flash, templates
+
+router = APIRouter(dependencies=PROTECTED)
+
+FORM_FIELDS = (
+    "title", "authors", "isbn", "publisher", "year", "genre_id", "location_id", "notes",
+    "cover_url", "subjects", "description",
+)  # fmt: skip
+
+
+def _get(db: Db, book_id: int) -> Book:
+    book = svc.get_book(db, book_id)
+    if book is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
+    return book
+
+
+def _choices(db: Db) -> dict[str, object]:
+    return {
+        "genres": genre_svc.list_genres(db),
+        "locations": location_svc.list_locations(db),
+    }
+
+
+# --- Library ---------------------------------------------------------------------------------
+
+
+@router.get("/", response_class=HTMLResponse)
+def library(
+    request: Request,
+    db: Db,
+    q: Annotated[str, Query(max_length=200)] = "",
+    genre: str = "",
+    location: str = "",
+    sort: str = "recent",
+    page: Annotated[int, Query(ge=1)] = 1,
+) -> HTMLResponse:
+    filters = svc.Filters(q=q.strip(), genre=genre, location=location, sort=sort, page=page)
+    results = svc.search(db, filters)
+    context = {
+        "active": "library",
+        "results": results,
+        "filters": filters,
+        "total_books": svc.count_books(db),
+        **_choices(db),
+    }
+    # htmx live search swaps only the results list; a normal request gets the whole page.
+    template = (
+        "partials/book_results.html"
+        if request.headers.get("HX-Target") == "results"
+        else "library.html"
+    )
+    response = templates.TemplateResponse(request, template, context)
+    response.headers["Vary"] = "HX-Request, HX-Target"
+    return response
+
+
+# --- Add ------------------------------------------------------------------------------------
+
+
+def _form_page(
+    request: Request, db: Db, form: dict[str, str], *, book: Book | None = None,
+    errors: dict[str, str] | None = None, copies: list[Book] | None = None, status_code: int = 200,
+) -> HTMLResponse:  # fmt: skip
+    context = {
+        "active": "edit" if book else "add",
+        "form": form,
+        "book": book,
+        "errors": errors or {},
+        "copies": copies or [],
+        **_choices(db),
+    }
+    return templates.TemplateResponse(request, "book_form.html", context, status_code=status_code)
+
+
+@router.get("/books/new", response_class=HTMLResponse)
+def new_form(request: Request, db: Db, isbn: str = "", title: str = "") -> HTMLResponse:
+    location = remembered_location(request, db)
+    form = {"isbn": isbn, "title": title, "location_id": str(location.id) if location else ""}
+    return _form_page(request, db, form)
+
+
+@router.post("/books", response_model=None)
+async def create(request: Request, db: Db, user: CurrentUser) -> Response:
+    raw = await request.form()
+    form = {name: str(raw.get(name, "")) for name in FORM_FIELDS}
+    try:
+        data = svc.parse_book_form(db, form)
+    except svc.BookValidationError as exc:
+        return _form_page(request, db, form, errors=exc.errors, status_code=400)
+
+    copies = svc.find_copies(db, data.isbn13)
+    if copies and raw.get("confirm_copy") != "1":
+        # Warn, but let the user add another copy with one more tap.
+        return _form_page(request, db, form, copies=copies, status_code=409)
+
+    book = svc.create_book(db, data, user)
+    remember_location(request, book.location_id)
+    flash(request, f"Added “{book.title}”.")
+    if raw.get("next") == "add-another":
+        return RedirectResponse("/books/new", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(f"/books/{book.id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+# --- Detail / edit / delete -----------------------------------------------------------------
+
+
+@router.get("/books/{book_id}", response_class=HTMLResponse)
+def detail(request: Request, db: Db, book_id: int) -> HTMLResponse:
+    book = _get(db, book_id)
+    copies = svc.find_copies(db, book.isbn13, exclude_id=book.id)
+    return templates.TemplateResponse(
+        request, "book_detail.html", {"active": "library", "book": book, "copies": copies}
+    )
+
+
+@router.get("/books/{book_id}/edit", response_class=HTMLResponse)
+def edit_form(request: Request, db: Db, book_id: int) -> HTMLResponse:
+    book = _get(db, book_id)
+    form = {
+        "title": book.title,
+        "authors": book.authors,
+        "isbn": book.isbn13 or "",
+        "publisher": book.publisher or "",
+        "year": str(book.year or ""),
+        "genre_id": str(book.genre_id or ""),
+        "location_id": str(book.location_id or ""),
+        "notes": book.notes,
+    }
+    return _form_page(request, db, form, book=book)
+
+
+@router.post("/books/{book_id}", response_model=None)
+async def update(request: Request, db: Db, book_id: int) -> Response:
+    book = _get(db, book_id)
+    raw = await request.form()
+    form = {name: str(raw.get(name, "")) for name in FORM_FIELDS}
+    try:
+        data = svc.parse_book_form(db, form)
+    except svc.BookValidationError as exc:
+        return _form_page(request, db, form, book=book, errors=exc.errors, status_code=400)
+    svc.update_book(db, book, data)
+    flash(request, "Saved.")
+    return RedirectResponse(f"/books/{book.id}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/books/{book_id}/delete")
+def delete(request: Request, db: Db, book_id: int) -> RedirectResponse:
+    book = _get(db, book_id)
+    title = book.title
+    svc.delete_book(db, book)
+    flash(request, f"Deleted “{title}”.")
+    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)

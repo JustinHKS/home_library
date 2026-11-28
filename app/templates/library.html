@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Library · {{ app_name }}{% endblock %}
+{% block content %}
+{% if total_books == 0 %}
+<section class="empty-state">
+  <h1>Your library is empty</h1>
+  <p>Scan a barcode or add a book by hand to get started.</p>
+  <div class="actions">
+    <a href="/scan" role="button">{{ icon("scan", 20) }} Scan a book</a>
+    <a href="/books/new" role="button" class="secondary outline">Add manually</a>
+    <a href="/locations" class="muted">First, set up your shelves →</a>
+  </div>
+</section>
+{% else %}
+<div class="library-toolbar">
+  <form id="filters" method="get" action="/" aria-label="Search and filter books"
+        hx-get="/" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
+        hx-trigger="submit, input changed delay:300ms from:#q, change from:select">
+    <div class="search-row" role="search">
+      <label for="q" class="visually-hidden">Search</label>
+      <input type="search" id="q" name="q" value="{{ filters.q }}" placeholder="Search title, author, ISBN"
+             autocomplete="off" enterkeyhint="search">
+      <button type="button" class="filter-toggle secondary outline" data-toggle="#filter-panel"
+              aria-controls="filter-panel" aria-expanded="false" aria-label="Filters">
+        {{ icon("filter", 20) }}{% if filters.genre or filters.location or filters.sort != 'recent' %}<span class="dot"></span>{% endif %}
+      </button>
+    </div>
+    <div id="filter-panel" class="filter-panel" hidden>
+      <label>Genre
+        <select name="genre">
+          <option value="">All genres</option>
+          {% for g in genres %}<option value="{{ g.id }}" {% if filters.genre == g.id|string %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+          <option value="none" {% if filters.genre == 'none' %}selected{% endif %}>No genre</option>
+        </select>
+      </label>
+      <label>Location
+        <select name="location">
+          <option value="">All locations</option>
+          {% for loc in locations %}<option value="{{ loc.id }}" {% if filters.location == loc.id|string %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
+          <option value="none" {% if filters.location == 'none' %}selected{% endif %}>No location</option>
+        </select>
+      </label>
+      <label>Sort
+        <select name="sort">
+          <option value="recent" {% if filters.sort == 'recent' %}selected{% endif %}>Recently added</option>
+          <option value="title" {% if filters.sort == 'title' %}selected{% endif %}>Title</option>
+          <option value="author" {% if filters.sort == 'author' %}selected{% endif %}>Author</option>
+        </select>
+      </label>
+      <noscript><button type="submit">Apply</button></noscript>
+    </div>
+  </form>
+</div>
+
+<div id="results" aria-live="polite">
+  {% include "partials/book_results.html" %}
+</div>
+{% endif %}
+{% endblock %}

@@ -101,7 +101,7 @@ def test_login_success_redirects_to_next(client: TestClient, user: User) -> None
     assert response.headers["location"] == "/x"
     page = client.get("/")
     assert page.status_code == 200
-    assert "Sign out" in page.text
+    assert 'class="tabbar"' in page.text  # only shown when logged in
 
 
 def test_login_rejects_offsite_next(client: TestClient, user: User) -> None:

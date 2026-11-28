@@ -30,3 +30,13 @@ document.addEventListener("change", (event) => {
   const el = event.target.closest("[data-autosubmit]");
   if (el && el.form) el.form.requestSubmit();
 });
+
+// <button data-toggle="#panel"> shows/hides a [hidden] panel (e.g. library filters on phones).
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-toggle]");
+  if (!button) return;
+  const panel = document.querySelector(button.dataset.toggle);
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+});

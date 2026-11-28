@@ -1,14 +1,14 @@
-"""Logged-in pages. Every route here requires a user and checks CSRF on POST."""
+"""Small logged-in pages that don't belong to a feature."""
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from app.auth import require_user, verify_csrf
+from app.routers.deps import PROTECTED
 from app.templating import templates
 
-router = APIRouter(dependencies=[Depends(require_user), Depends(verify_csrf)])
+router = APIRouter(dependencies=PROTECTED)
 
 
-@router.get("/", response_class=HTMLResponse)
-def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "index.html", {"active": "library"})
+@router.get("/more", response_class=HTMLResponse)
+def more(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "more.html", {"active": "more"})

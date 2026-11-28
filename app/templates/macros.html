@@ -1,0 +1,23 @@
+{# Shared template snippets. #}
+
+{# A book cover: the cached image if there is one, else a coloured placeholder with the title. #}
+{% macro cover(book, eager=false) -%}
+{% if book.cover_path %}
+<span class="cover"><img src="/covers/{{ book.id }}.jpg?v={{ book.updated_at.timestamp()|int }}"
+  alt="Cover of {{ book.title }}" {% if not eager %}loading="lazy"{% endif %} decoding="async"></span>
+{% else %}
+<span class="cover cover-placeholder h{{ (book.id or 0) % 6 }}" role="img" aria-label="No cover for {{ book.title }}">
+  <span class="t">{{ book.title }}</span>
+  <span class="a">{{ book.authors }}</span>
+</span>
+{% endif %}
+{%- endmacro %}
+
+{# A form field's error message, if any. #}
+{% macro field_error(errors, name) -%}
+{% if errors.get(name) %}<small class="field-error" id="{{ name }}-error">{{ errors[name] }}</small>{% endif %}
+{%- endmacro %}
+
+{% macro invalid(errors, name) -%}
+{% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+{%- endmacro %}

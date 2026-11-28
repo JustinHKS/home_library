@@ -138,7 +138,7 @@ def test_full_signup_flow(auth_client: TestClient, app: object) -> None:
     assert response.status_code == 303
     home = auth_client.get("/")
     assert home.status_code == 200
-    assert "Sign out" in home.text
+    assert 'class="tabbar"' in home.text
     assert auth_client.get(path).status_code == 410  # link is spent
 
 

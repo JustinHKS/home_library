@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "macros.html" import field_error, invalid %}
+{% from "icons.html" import icon %}
+{% block title %}{{ "Edit book" if book else "Add a book" }} · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>{{ "Edit book" if book else "Add a book" }}</h1>
+
+<form method="post" action="{{ '/books/%d' % book.id if book else '/books' }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {# Carried over from an ISBN lookup, so they're saved with the book. #}
+  <input type="hidden" name="cover_url" value="{{ form.cover_url or '' }}">
+  <input type="hidden" name="subjects" value="{{ form.subjects or '' }}">
+  <input type="hidden" name="description" value="{{ form.description or '' }}">
+
+  {% if copies %}
+  <div class="notice" role="alert">
+    {{ icon("alert", 20) }}
+    <div>
+      <p><strong>You already have {{ copies|length }} cop{{ 'y' if copies|length == 1 else 'ies' }} of this ISBN.</strong></p>
+      <p class="muted">{% for c in copies %}{{ c.location.label if c.location else "No location" }}{{ ", " if not loop.last }}{% endfor %}</p>
+      <input type="hidden" name="confirm_copy" value="1">
+      <p><small>Press Save again to add another copy.</small></p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% block lookup %}{% endblock %}
+
+  <label>Title
+    <input name="title" value="{{ form.title or '' }}" required autocomplete="off" {{ invalid(errors, 'title') }}>
+  </label>
+  {{ field_error(errors, 'title') }}
+
+  <label>Author(s) <small class="muted">separate with commas</small>
+    <input name="authors" value="{{ form.authors or '' }}" autocomplete="off">
+  </label>
+
+  <label>Location
+    <select name="location_id" {{ invalid(errors, 'location_id') }}>
+      <option value="">No location</option>
+      {% for loc in locations %}<option value="{{ loc.id }}" {% if form.location_id == loc.id|string %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
+    </select>
+  </label>
+  {{ field_error(errors, 'location_id') }}
+  {% if not locations %}<small class="muted field-hint"><a href="/locations">Add your shelves</a> to choose one here.</small>{% endif %}
+
+  <label>Genre
+    <select name="genre_id" {{ invalid(errors, 'genre_id') }}>
+      <option value="">No genre</option>
+      {% for g in genres %}<option value="{{ g.id }}" {% if form.genre_id == g.id|string %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {{ field_error(errors, 'genre_id') }}
+
+  <details {% if errors.get('isbn') or errors.get('year') or form.isbn or form.publisher or form.year or form.notes %}open{% endif %}>
+    <summary>More details</summary>
+    <label>ISBN
+      <input name="isbn" value="{{ form.isbn or '' }}" inputmode="numeric" autocomplete="off" {{ invalid(errors, 'isbn') }}>
+    </label>
+    {{ field_error(errors, 'isbn') }}
+    <div class="grid">
+      <label>Publisher <input name="publisher" value="{{ form.publisher or '' }}"></label>
+      <label>Year
+        <input name="year" value="{{ form.year or '' }}" inputmode="numeric" maxlength="4" {{ invalid(errors, 'year') }}>
+      </label>
+    </div>
+    {{ field_error(errors, 'year') }}
+    <label>Notes
+      <textarea name="notes" rows="3" {{ invalid(errors, 'notes') }}>{{ form.notes or '' }}</textarea>
+    </label>
+    {{ field_error(errors, 'notes') }}
+  </details>
+
+  <div class="sticky-actions">
+    {% if book %}
+    <a href="/books/{{ book.id }}" role="button" class="secondary outline">Cancel</a>
+    <button type="submit">Save</button>
+    {% else %}
+    <button type="submit" name="next" value="add-another" class="secondary">Save &amp; next</button>
+    <button type="submit">Save</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}

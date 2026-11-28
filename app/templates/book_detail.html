@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import cover %}
+{% from "icons.html" import icon %}
+{% block title %}{{ book.title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="book-detail">
+  {{ cover(book, eager=true) }}
+  <h1>{{ book.title }}</h1>
+  <p class="byline">{{ book.authors or "Unknown author" }}{% if book.year %} · {{ book.year }}{% endif %}</p>
+
+  <div class="where">
+    {{ icon("shelf", 20) }}
+    {% if book.location %}
+    <a href="/?location={{ book.location.id }}">{{ book.location.label }}</a>
+    {% else %}
+    <span class="muted">No location. <a href="/books/{{ book.id }}/edit">Set one</a></span>
+    {% endif %}
+  </div>
+
+  {% if copies %}
+  <div class="notice">
+    {{ icon("alert", 20) }}
+    <p>{{ copies|length }} other cop{{ 'y' if copies|length == 1 else 'ies' }}:
+      {% for c in copies %}<a href="/books/{{ c.id }}">{{ c.location.label if c.location else "no location" }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+  </div>
+  {% endif %}
+
+  <dl class="meta">
+    <dt>Genre</dt><dd>{% if book.genre %}<a href="/?genre={{ book.genre.id }}">{{ book.genre.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</dd>
+    {% if book.isbn13 %}<dt>ISBN</dt><dd>{{ book.isbn13 }}</dd>{% endif %}
+    {% if book.publisher %}<dt>Publisher</dt><dd>{{ book.publisher }}</dd>{% endif %}
+    <dt>Added</dt><dd>{{ book.added_at.strftime("%-d %b %Y") }}{% if book.added_by %} by {{ book.added_by.username }}{% endif %}</dd>
+  </dl>
+
+  {% if book.notes %}<h2>Notes</h2><p class="notes">{{ book.notes }}</p>{% endif %}
+  {% if book.description %}<details><summary>Description</summary><p class="notes">{{ book.description }}</p></details>{% endif %}
+
+  <div class="form-actions">
+    <a href="/books/{{ book.id }}/edit" role="button">{{ icon("edit", 18) }} Edit</a>
+    <form method="post" action="/books/{{ book.id }}/delete" class="inline-form" data-confirm="Delete “{{ book.title }}”?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary outline">{{ icon("trash", 18) }} Delete</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

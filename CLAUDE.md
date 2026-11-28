@@ -4,7 +4,7 @@ Self-hosted catalog for physical books: organised by genre and physical location
 
 ## Stack
 - **Python 3.13, FastAPI, Jinja2 and htmx** (vendored). Pages are rendered on the server. There is no JS framework and no JS build step.
-- **UI: Pico CSS v2** (vendored in `app/static/vendor/`) plus a small `app/static/css/app.css`. Minimalist and mobile-first, with a cover grid, bottom navigation on phones (Scan in the middle), system fonts, and automatic light/dark mode. This is a personal project, so **no company branding** (e.g. no Tanalink brand guidelines).
+- **UI: Pico CSS v2** (vendored in `app/static/vendor/`) plus `app/static/css/app.css`. **Mobile-first: most users are on phones.** Base CSS targets phones and `@media (min-width: 768px)` adapts for desktop. A bottom tab bar (Library, Add, raised Scan, Shelves, More) replaces the top links on phones. Tap targets are at least 44px, inputs use 16px text (stops iOS zooming), and safe-area insets are respected. The library has a sticky search bar, a filter panel and removable filter chips. Primary form buttons are sticky above the tab bar. Icons are inline SVG macros (`templates/icons.html`). Check new pages at 390px wide first. This is a personal project, so **no company branding** (e.g. no Tanalink brand guidelines).
 - **SQLite (WAL mode), SQLAlchemy 2.0 (typed `Mapped[]` models) and Alembic** for migrations.
 - **httpx** (async) for Open Library and Google Books; **Pillow** for cover resizing.
 - **@zxing/browser**, vendored in `app/static/vendor/`, for barcode scanning. It works on iOS Safari, unlike `BarcodeDetector`. No CDNs.
@@ -55,7 +55,9 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - **Scan flow:** the sticky current shelf is kept in the session. A scan or typed ISBN is POSTed to `/scan/lookup`, which returns a confirm-card partial (cover, title, suggested genre, duplicate warning). **One tap saves** and the camera resumes. Nothing is saved without that tap.
 - **Lookup:** normalise to ISBN-13, try Open Library, and fall back to Google Books (optional `GOOGLE_BOOKS_API_KEY`). Both map to one `BookLookup` DTO. If both fail, show the manual form pre-filled with the ISBN.
 - **Genre suggestion:** a pure function that scores Open Library/Google subjects against each genre's keywords. The user confirms or changes the genre with one tap.
-- **Duplicates:** warn ("You already have N copies…") but never block.
+- **Duplicates:** warn ("You already have N copies…") but never block. The manual form answers 409 with the warning plus a hidden `confirm_copy=1`, so pressing Save again adds the copy.
+- **Library search:** each word must match the title, authors, ISBN or publisher (LIKE with escaping). An ISBN typed with dashes still matches. Filters use `genre`/`location` set to an id or `none`, plus sort and page. With htmx, the `#results` partial is swapped in and the URL updated. Without JavaScript, it's a plain GET form.
+- **Current shelf:** the last location used, by manual add or scan, is remembered in the session (`remember_location` in `routers/deps.py`) and preselected next time.
 - **Covers:** downloaded in a background task after save, resized to ≤600px JPEG, stored in `data/covers/<book_id>.jpg`, with a placeholder on failure.
 - **Security:** every route except `/login` and `/healthz` requires login. Logged-in routers declare `dependencies=[Depends(require_user), Depends(verify_csrf)]`. CSRF on all POSTs (hidden `csrf_token` field, or the `X-CSRF-Token` header that `base.html` sets for htmx). `Secure` cookies when `HTTPS_ONLY=true`, and the app refuses the placeholder `SECRET_KEY` in that mode.
 - **Sessions** are Starlette signed cookies, so the server can't revoke one. Each session stores a fingerprint of the password hash, so changing a password logs out every device.
@@ -77,7 +79,7 @@ docker buildx build --platform linux/arm64 .  # verify Pi build
 - Logged-in routers use `APIRouter(dependencies=PROTECTED)` and the `Db` alias from `routers/deps.py`.
 - Forms follow POST → redirect (303) → GET, with `flash(request, msg)` for the notice. On a `UserError`, re-render the form with a 400 instead.
 - **No inline JS** (`onclick`, `<script>` bodies): use `data-*` hooks in `static/js/app.js` (`data-confirm`, `data-copy`, `data-autosubmit`), so production can use a strict CSP.
-- Navigation: Library, Scan and Add are in the top bar (desktop) and bottom bar (phone). Everything else lives in the **Menu** dropdown.
+- Navigation: on phones the bottom tab bar, on desktop the links in the top bar. Secondary pages (Genres, Export, Invites, Sign out) are listed on `/more`.
 - **Tests never hit the network**: mock with respx using JSON in `tests/fixtures/`. Integration tests use a temporary SQLite DB.
 - Every schema change gets an Alembic migration. Don't edit applied migrations.
 - Datetime columns use `UTCDateTime` (in `models.py`), not bare `DateTime`. SQLite drops timezones, and this type stores UTC and returns aware values. Always use `utcnow()`, never naive datetimes. `migrations/env.py` writes it into migrations as `sa.DateTime(timezone=True)`.

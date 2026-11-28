@@ -2,6 +2,7 @@
 {% block title %}Invites · {{ app_name }}{% endblock %}
 {% block content %}
 <h1>Invite people</h1>
+<p class="muted">Create a single-use link and send it to someone. They choose their own username and password.</p>
 
 {% if new_link %}
 <article class="invite-new" aria-live="polite">
@@ -31,31 +32,26 @@
 
 <h2>Invites</h2>
 {% if invites %}
-<div class="overflow-auto">
-<table class="striped">
-  <thead><tr><th>For</th><th>Status</th><th>Created</th><th>Expires</th><th></th></tr></thead>
-  <tbody>
+<ul class="invite-list">
   {% for inv in invites %}
-    {% set st = inv.status() %}
-    <tr>
-      <td>{{ inv.label or "—" }}</td>
-      <td><span class="badge badge-{{ st }}">{{ st }}</span>
-        {% if st == "used" and inv.used_by %}<small>by {{ inv.used_by.username }}</small>{% endif %}</td>
-      <td>{{ inv.created_at.strftime("%-d %b") }}{% if inv.created_by %} <small>by {{ inv.created_by.username }}</small>{% endif %}</td>
-      <td>{{ inv.expires_at.strftime("%-d %b %Y") }}</td>
-      <td>
-        {% if st == "pending" %}
-        <form method="post" action="/admin/invites/{{ inv.id }}/revoke" class="inline-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="secondary outline">Revoke</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
+  {% set st = inv.status() %}
+  <li>
+    <span class="who">{{ inv.label or "Unnamed invite" }}</span>
+    <span class="badge badge-{{ st }}">{{ st }}</span>
+    {% if st == "pending" %}
+    <form method="post" action="/admin/invites/{{ inv.id }}/revoke" class="inline-form"
+          data-confirm="Revoke this invite link?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="link-button">Revoke</button>
+    </form>
+    {% endif %}
+    <small>
+      Created {{ inv.created_at.strftime("%-d %b") }}{% if inv.created_by %} by {{ inv.created_by.username }}{% endif %}
+      · {% if st == "used" %}used{% if inv.used_by %} by {{ inv.used_by.username }}{% endif %}{% else %}expires {{ inv.expires_at.strftime("%-d %b %Y") }}{% endif %}
+    </small>
+  </li>
   {% endfor %}
-  </tbody>
-</table>
-</div>
+</ul>
 {% else %}
 <p class="muted">No invites yet.</p>
 {% endif %}

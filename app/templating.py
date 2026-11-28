@@ -37,4 +37,11 @@ def _common_context(request: Request) -> dict[str, Any]:
     }
 
 
+def _dict_without_empty(params: dict[str, Any]) -> dict[str, Any]:
+    """Drop empty and default query parameters so URLs stay short (`/?genre=3`)."""
+    defaults = {"sort": "recent", "page": 1}
+    return {k: v for k, v in params.items() if v not in ("", None) and defaults.get(k) != v}
+
+
 templates = Jinja2Templates(directory=TEMPLATES_DIR, context_processors=[_common_context])
+templates.env.filters["dict_without_empty"] = _dict_without_empty

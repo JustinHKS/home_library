@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}More · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>More</h1>
+<ul class="menu-list">
+  <li><a href="/genres">{{ icon("tag") }}<span>Genres</span>{{ icon("chevron-right", 18) }}</a></li>
+  <li><a href="/locations">{{ icon("shelf") }}<span>Shelves</span>{{ icon("chevron-right", 18) }}</a></li>
+  <li><a href="/export.csv">{{ icon("download") }}<span>Export to CSV</span>{{ icon("chevron-right", 18) }}</a></li>
+  {% if current_user.is_admin %}
+  <li><a href="/admin/invites">{{ icon("user-plus") }}<span>Invite people</span>{{ icon("chevron-right", 18) }}</a></li>
+  {% endif %}
+</ul>
+
+<form method="post" action="/logout" class="signout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <p class="muted">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} (admin){% endif %}</p>
+  <button type="submit" class="secondary outline">{{ icon("logout", 18) }} Sign out</button>
+</form>
+{% endblock %}

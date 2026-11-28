@@ -30,8 +30,10 @@
 <ul class="location-list">
   {% for genre in genres %}
   <li>
-    <a href="/?genre={{ genre.id }}" class="location-name">{{ genre.name }}</a>
-    <span class="muted">{{ counts.get(genre.id, 0) }} book{{ '' if counts.get(genre.id, 0) == 1 else 's' }}</span>
+    <a href="/?genre={{ genre.id }}" class="location-name">
+      {{ genre.name }}
+      <small class="muted">{{ counts.get(genre.id, 0) }} book{{ '' if counts.get(genre.id, 0) == 1 else 's' }}</small>
+    </a>
     <span class="row-actions">
       <a href="/genres/{{ genre.id }}/edit">Edit</a>
       <form method="post" action="/genres/{{ genre.id }}/delete" class="inline-form"
