@@ -22,7 +22,7 @@ from datetime import timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Book, Genre, RecCandidate, utcnow
@@ -148,11 +148,25 @@ def upsert(db: Session, fields: dict[str, Any]) -> tuple[RecCandidate, bool]:
 
 
 def seed_queries(db: Session) -> tuple[list[str], list[str]]:
-    """(subject queries, author names) derived from the household's genres and shelves."""
-    subjects: list[str] = []
-    for genre in db.scalars(select(Genre).order_by(Genre.sort_order)):
-        subjects.append(genre.name)
-        subjects.extend(k.strip() for k in genre.keywords.split(",")[:3] if k.strip())
+    """(subject queries, author names) derived from the household's genres and shelves.
+
+    Queries are capped, so their order is the household's taste: genres that hold books
+    (most-owned first), then the commonest subjects on the shelves, then those genres'
+    keywords. Empty genres and the generic starter subjects only fill what room is left,
+    which keeps a fresh install useful without crowding out what the household reads.
+    """
+    owned: Counter[int] = Counter()
+    for genre_id, n in db.execute(
+        select(Book.genre_id, func.count())
+        .where(Book.genre_id.is_not(None))
+        .group_by(Book.genre_id)
+    ):
+        if genre_id is not None:
+            owned[genre_id] = n
+    genres = sorted(
+        db.scalars(select(Genre).order_by(Genre.sort_order)), key=lambda g: -owned[g.id]
+    )  # stable: ties keep the configured order
+    used = [g for g in genres if owned[g.id]]
     counts: Counter[str] = Counter()
     authors: Counter[str] = Counter()
     for subj, auth in db.execute(select(Book.subjects, Book.authors)):
@@ -164,7 +178,12 @@ def seed_queries(db: Session) -> tuple[list[str], list[str]]:
                 counts[nice] += 1
         if auth:
             authors[auth.split(",")[0].strip()] += 1
+    subjects = [g.name for g in used]
     subjects += [s for s, _ in counts.most_common(30)]
+    subjects += [k.strip() for g in used for k in g.keywords.split(",")[:3] if k.strip()]
+    unused = [g for g in genres if not owned[g.id]]
+    subjects += [g.name for g in unused]
+    subjects += [k.strip() for g in unused for k in g.keywords.split(",")[:3] if k.strip()]
     subjects += STARTER_SUBJECTS
     unique = list(dict.fromkeys(s.lower() for s in subjects if s))[:MAX_SUBJECT_QUERIES]
     return unique, [a for a, _ in authors.most_common(MAX_AUTHOR_QUERIES) if a]

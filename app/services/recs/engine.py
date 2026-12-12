@@ -18,7 +18,8 @@ Pipeline for a question:
 import difflib
 import math
 import random
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -38,8 +39,22 @@ MIN_RESULTS_BEFORE_RELAXING = 3
 WEAK_SCORE = 0.38
 AUDIENCE_TERMS = {
     "children": {"juvenil", "children", "picture", "kid", "preschool", "bedtime"},
-    "middle grade": {"juvenil", "children", "middle", "kid"},
-    "young adult": {"young", "teen", "ya", "adolescen"},
+    "middle grade": {"juvenil", "children", "kid"},
+    "young adult": {"teen", "ya", "adolescen"},
+}
+# Matched as phrases in the subject text: the bare words would also let in "Middle aged men"
+# or "Young men -- Fiction", which are adult books.
+# Whole words, so "Young adults -- Employment" (sociology) stays out of "young adult".
+AUDIENCE_PHRASES = {
+    "middle grade": re.compile(r"\bmiddle[- ](?:grade|schools?)\b"),
+    "young adult": re.compile(r"\byoung[- ]adult\b(?!s)"),
+}
+# What to rank by when the audience is the whole question ("books for a 6 year old"): the
+# kind of book written for them, not the bare word ("children" also matches parenting books).
+AUDIENCE_QUERY = {
+    "children": "children's picture books and stories",
+    "middle grade": "middle grade fiction",
+    "young adult": "young adult fiction",
 }
 
 
@@ -141,7 +156,15 @@ def _passes(item: Item, q: Query, relaxed: bool) -> bool:
             return False
     if q.audience:  # never loosened: a 10-year-old shouldn't be offered adult books
         wanted = AUDIENCE_TERMS[q.audience]
-        if not any(any(s.startswith(w) for w in wanted) for s in item.subject_stems):
+        phrase = AUDIENCE_PHRASES.get(q.audience)
+        if not (
+            # Short words must match whole ("kid" is not "kidnapping", "ya" is not "yacht").
+            any(
+                any(s == w if len(w) <= 3 else s.startswith(w) for w in wanted)
+                for s in item.subject_stems
+            )
+            or (phrase is not None and any(phrase.search(s.lower()) for s in item.subjects))
+        ):
             return False
     if relaxed:
         return True
@@ -334,6 +357,11 @@ def recommend(
                 q.text = ""
     if unresolved:  # couldn't find the reference: search for it by meaning instead
         q.text = " ".join([q.text, *unresolved]).strip()
+    understood_q = q
+    if q.audience and not (q.text or q.concepts or seeds):
+        # "young adult novels", "books for a 6 year old": the audience is the whole question,
+        # so rank by it (the audience filter still applies) instead of returning nothing.
+        q = replace(q, text=AUDIENCE_QUERY[q.audience])
 
     qvec: Vector | None = None
     if embedder is not None:
@@ -387,7 +415,7 @@ def recommend(
 
     return Results(
         query=q,
-        understood=describe(q, [s.title.split(":")[0] for s in seeds], relaxed),
+        understood=describe(understood_q, [s.title.split(":")[0] for s in seeds], relaxed),
         owned=build(_mmr(index, owned_rows, owned_limit, per_author)),
         # Readers asking "like Dune" mostly know the rest of Herbert: show at most one more.
         discover=build(_mmr(index, found_rows, discover_limit, per_author, capped=seed_authors)),

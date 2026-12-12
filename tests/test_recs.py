@@ -135,6 +135,39 @@ def test_audience(index: RecIndex) -> None:
     assert res.discover[0].item.title in {"Diary of a Wimpy Kid", "Wonder"}
 
 
+def test_audience_alone_is_a_question(index: RecIndex) -> None:
+    # Nothing but the audience is left after parsing; that used to return no books at all.
+    res = engine.recommend(index, EMB, "young adult novels")
+    assert res.understood == "for young adult readers"
+    assert "The Hunger Games" in titles(res.discover + res.owned)
+
+
+@pytest.mark.parametrize(
+    ("question", "subjects", "ok"),
+    [
+        ("books for a 10 year old", ["Middle aged men", "Dystopias"], False),
+        ("books for a 10 year old", ["Middle grade fiction"], True),
+        ("young adult novels", ["Young men -- Fiction"], False),
+        ("young adult novels", ["Young adult fiction"], True),
+        ("young adult novels", ["Young adults -- Employment"], False),
+        ("young adult novels", ["Yachts", "Yale University"], False),
+        ("books for a 10 year old", ["Kidnapping", "Kidneys"], False),
+        ("books for a 10 year old", ["Middle school students -- Fiction"], True),
+        ("books for a 6 year old", ["Kids -- Fiction"], True),
+    ],
+)
+def test_audience_filter_needs_the_phrase(question: str, subjects: list[str], ok: bool) -> None:
+    from app.services.recs.index import Item
+    from app.services.recs.text import stem, words
+
+    item = Item(
+        key="c:1", owned=False, ref_id=1, title="A book", authors="", year=None, pages=None,
+        isbn13=None, cover_url=None, subjects=subjects, description="",
+        subject_stems={stem(w) for s in subjects for w in words(s)},
+    )  # fmt: skip
+    assert engine._passes(item, parse(question), relaxed=False) is ok
+
+
 def test_relaxes_impossible_limits(index: RecIndex) -> None:
     res = engine.recommend(index, EMB, "space opera under 50 pages")
     assert res.relaxed and res.discover and "loosened" in res.understood
@@ -205,6 +238,46 @@ def test_description_cleanup() -> None:
     work = {"description": {"value": "A great book.\r\n\r\n----------\r\nSee also: other"}}
     assert pool._description(work) == "A great book."
     assert pool._description({"description": "Plain ([source][1])"}) == "Plain"
+
+
+def test_seed_queries_put_the_households_taste_first(db: Session) -> None:
+    from app.models import Book, Genre
+
+    # Many configured genres (more than the query cap allows with their keywords), of which
+    # the household only reads one, configured last. Its genre and the shelves' subjects
+    # must still be queried, ahead of empty genres and the generic starter subjects.
+    for i in range(90):
+        db.add(Genre(name=f"Unused {i}", keywords="alpha, beta, gamma", sort_order=i))
+    money = Genre(name="Finance", keywords="money, wealth, investment", sort_order=99)
+    db.add(money)
+    for n in range(3):
+        db.add(Book(title=f"Book {n}", authors="Morgan Housel", genre=money,
+                    subjects="Personal finance, Stock market, Real estate"))  # fmt: skip
+    db.commit()
+
+    subjects, authors = pool.seed_queries(db)
+
+    assert len(subjects) == pool.MAX_SUBJECT_QUERIES
+    assert subjects[0] == "finance"
+    for wanted in ("personal finance", "stock market", "real estate", "money", "wealth"):
+        assert wanted in subjects
+    assert subjects.index("real estate") < subjects.index("unused 0")
+    assert "graphic novels" not in subjects  # starters only fill leftover room
+    assert authors == ["Morgan Housel"]
+
+
+def test_seed_queries_still_use_keywords_of_empty_genres(db: Session) -> None:
+    from app.models import Genre
+
+    # A fresh install: genres but no books. Their keywords must still be queried.
+    db.add(Genre(name="Cosy crime", keywords="village detective, amateur sleuth", sort_order=1))
+    db.commit()
+
+    subjects, _ = pool.seed_queries(db)
+
+    assert subjects[0] == "cosy crime"
+    assert "village detective" in subjects
+    assert "amateur sleuth" in subjects
 
 
 @respx.mock
