@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Book, BookVector, RecCandidate
@@ -192,19 +193,38 @@ def _sync_owned_vectors(
             vectors[item.ref_id] = from_bytes(row.vector)
         else:
             todo.append((item, text, digest))
-    for start in range(0, min(len(todo), limit), 32):
-        batch = todo[start : min(start + 32, limit)]
-        for (item, _, digest), vec in zip(
-            batch, embedder.embed_documents([t for _, t, _ in batch]), strict=True
-        ):
-            vectors[item.ref_id] = vec
-            db.merge(
-                BookVector(
-                    book_id=item.ref_id, model=embedder.name, text_hash=digest, vector=to_bytes(vec)
+    # Embed everything first, then write in one short transaction. Merging batch by batch
+    # held SQLite's write lock for the whole (slow, on a Pi) embedding run, so a page load
+    # could make the refresh job fail with "database is locked", and vice versa.
+    todo = todo[:limit]
+    fresh: list[tuple[Item, str, Vector]] = []
+    for start in range(0, len(todo), 32):
+        batch = todo[start : start + 32]
+        vecs = embedder.embed_documents([t for _, t, _ in batch])
+        fresh += [(item, digest, vec) for (item, _, digest), vec in zip(batch, vecs, strict=True)]
+    for item, _, vec in fresh:
+        vectors[item.ref_id] = vec
+    if not fresh:
+        return vectors
+    # Other writers now get in while we embed, so a book may have been deleted meanwhile
+    # (its vector would break the foreign key). Stored vectors are only a cache: if saving
+    # fails, keep the in-memory ones and let the next build try again.
+    alive = set(db.scalars(select(Book.id).where(Book.id.in_([i.ref_id for i, _, _ in fresh]))))
+    try:
+        for item, digest, vec in fresh:
+            if item.ref_id in alive:
+                db.merge(
+                    BookVector(
+                        book_id=item.ref_id,
+                        model=embedder.name,
+                        text_hash=digest,
+                        vector=to_bytes(vec),
+                    )
                 )
-            )
-    if todo:
         db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.warning("Could not store book vectors: %r", exc)
     return vectors
 
 

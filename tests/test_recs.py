@@ -1,17 +1,21 @@
 """Recommendation engine: query understanding, ranking quality, constraints, explanations."""
 
 import random
+import sqlite3
+from collections.abc import Sequence
 
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from app.models import RecCandidate
+from app.config import Settings
+from app.models import Book, BookVector, RecCandidate
 from app.services.lookup import OPEN_LIBRARY_SEARCH_URL
 from app.services.recs import engine, pool
-from app.services.recs.embed import HashingEmbedder
+from app.services.recs.embed import HashingEmbedder, Vector
 from app.services.recs.index import RecIndex, build_index, work_key
 from app.services.recs.query import parse
 from tests.conftest import get_csrf
@@ -191,6 +195,51 @@ def test_every_pick_is_explained(index: RecIndex) -> None:
         r.startswith("Like The Hobbit") or r.startswith("Similar") for r in res.discover[0].reasons
     )
     assert any(r.startswith("★") for rec in res.discover for r in rec.reasons)
+
+
+def test_owned_vectors_do_not_hold_the_write_lock_while_embedding(
+    db: Session, settings: Settings
+) -> None:
+    path = str(settings.data_dir / "library.db")
+
+    class CheckingEmbedder(HashingEmbedder):
+        calls = 0
+
+        def embed_documents(self, texts: Sequence[str]) -> list[Vector]:
+            # Embedding is slow on a Pi; another writer (the refresh job) must get in meanwhile.
+            other = sqlite3.connect(path, timeout=0)
+            try:
+                other.execute("BEGIN IMMEDIATE")  # raises "database is locked" if we hold it
+                other.rollback()
+            finally:
+                other.close()
+            CheckingEmbedder.calls += 1
+            return super().embed_documents(texts)
+
+    for n in range(40):  # more than one batch of 32
+        db.add(Book(title=f"Book {n}", subjects="Testing"))
+    db.commit()
+    index = build_index(db, CheckingEmbedder(), max_new_vectors=100)
+    assert CheckingEmbedder.calls >= 2 and int(index.has_vector.sum()) == 40
+    assert db.query(BookVector).count() == 40
+
+
+def test_book_deleted_while_embedding_does_not_break_the_build(db: Session) -> None:
+    books = [Book(title=f"Book {n}", subjects="Testing") for n in range(3)]
+    db.add_all(books)
+    db.commit()
+    gone = books[0].id
+
+    class DeletingEmbedder(HashingEmbedder):
+        def embed_documents(self, texts: Sequence[str]) -> list[Vector]:
+            # Another request deletes a book while we are embedding it.
+            db.execute(delete(Book).where(Book.id == gone))
+            db.commit()
+            return super().embed_documents(texts)
+
+    build_index(db, DeletingEmbedder())
+    stored = {bv.book_id for bv in db.query(BookVector)}
+    assert gone not in stored and len(stored) == 2
 
 
 def test_keyword_only_mode_still_works(db: Session) -> None:
