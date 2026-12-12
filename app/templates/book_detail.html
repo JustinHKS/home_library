@@ -25,6 +25,18 @@
   </div>
   <div id="dropbox-result" class="dropbox-result-slot"></div>
   {% else %}
+  {% set loan = book.current_loan %}
+  {% if loan %}
+  <div class="where loan-box">
+    {{ icon("borrow", 22) }}
+    <span class="where-text">
+      <small>{{ "With you" if loan.borrower_id == current_user.id and not loan.guest_name else "Borrowed" }}</small>
+      <strong>{% if loan.borrower_id == current_user.id and not loan.guest_name %}Since {{ loan.borrowed_at.strftime("%-d %b") }}{% else %}{{ loan.who }} · since {{ loan.borrowed_at.strftime("%-d %b") }}{% endif %}</strong>
+      {% if book.location %}<small class="muted">Usually on {{ book.location.label }}</small>{% endif %}
+    </span>
+  </div>
+  <a role="button" class="loan-action" href="/books/{{ book.id }}/return">{{ icon("return", 18) }} Return it</a>
+  {% else %}
   {% if book.location %}
   <a class="where" href="/library?location={{ book.location.id }}">
     {{ icon("shelf", 22) }}
@@ -36,6 +48,20 @@
     {{ icon("shelf", 22) }}
     <span class="where-text"><small>Find it on</small><span class="muted">No shelf yet. <a href="/books/{{ book.id }}/edit">Set one</a></span></span>
   </div>
+  {% endif %}
+  <form method="post" action="/books/{{ book.id }}/borrow" class="loan-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="loan-action">{{ icon("borrow", 18) }} Take this book</button>
+  </form>
+  <details class="lend-guest">
+    <summary>Lending it to someone else?</summary>
+    <form method="post" action="/books/{{ book.id }}/borrow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="lend" value="1">
+      <label>Their name <input name="guest_name" maxlength="100" required autocomplete="off" placeholder="e.g. Auntie May"></label>
+      <button type="submit" class="secondary">Lend it</button>
+    </form>
+  </details>
   {% endif %}
   {% endif %}
 

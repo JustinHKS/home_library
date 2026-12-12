@@ -16,6 +16,7 @@
 
 <h2 class="section-label">Your library</h2>
 <ul class="menu-list list-card">
+  {{ item("/loans", "borrow", "Borrowed books") }}
   {{ item("/locations", "shelf", "Shelves") }}
   {{ item("/genres", "tag", "Genres") }}
   {{ item("/export.csv", "download", "Export to CSV") }}

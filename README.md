@@ -44,4 +44,5 @@ uv run pre-commit install          # run lint and secret scanning on every commi
 - [x] M8 Raspberry Pi deployment (Cloudflare Tunnel), security headers, backups
 - [x] M9 Ebooks: EPUB upload, download, Send to Dropbox
 - [x] M10 Discover: “what should I read?” recommendations (no LLM)
+- [x] Borrowing: take a book or lend it to a guest, with a suggested shelf on return
 - [ ] M11 Docs and screenshots

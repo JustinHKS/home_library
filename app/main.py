@@ -23,6 +23,7 @@ from app.routers import (
     export,
     genres,
     invites,
+    loans,
     locations,
     pages,
     scan,
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(genres.router)
     app.include_router(discover.router)
     app.include_router(books.router)
+    app.include_router(loans.router)
     app.include_router(scan.router)
     app.include_router(export.router)
     app.include_router(ebooks.router)

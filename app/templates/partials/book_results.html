@@ -26,7 +26,7 @@
   {% for book in results.items %}
   <li>
     <a href="/books/{{ book.id }}" class="book-card">
-      <span class="cover-wrap">{{ cover(book) }}{% if book.is_ebook %}<span class="ebook-badge">eBook</span>{% endif %}</span>
+      <span class="cover-wrap">{{ cover(book) }}{% if book.is_ebook %}<span class="ebook-badge">eBook</span>{% endif %}{% if book.current_loan %}<span class="loan-badge">{{ "With you" if book.current_loan.borrower_id == current_user.id and not book.current_loan.guest_name else "Borrowed" }}</span>{% endif %}</span>
       <p class="book-title">{{ book.title }}</p>
       <p class="book-author">{{ book.authors or "Unknown author" }}</p>
     </a>

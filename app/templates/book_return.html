@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import cover %}
+{% from "icons.html" import icon %}
+{% block title %}Return {{ book.title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="return-page">
+  <a href="/books/{{ book.id }}" class="back-link">{{ icon("chevron-left", 18) }} {{ book.title }}</a>
+  <div class="return-book">
+    {{ cover(book, eager=true) }}
+    <div>
+      <h1>Put it back</h1>
+      <p class="muted">{{ "With you" if loan.borrower_id == current_user.id and not loan.guest_name else "With " ~ loan.who }} since {{ loan.borrowed_at.strftime("%-d %b") }}</p>
+    </div>
+  </div>
+
+  {% if suggested %}
+  <div class="where suggest-box">
+    {{ icon("shelf", 22) }}
+    <span class="where-text">
+      <small>Put it on</small>
+      <strong class="suggest-shelf">{{ suggested.label }}</strong>
+      <span class="suggest-why">{{ suggestion.reason }}</span>
+    </span>
+  </div>
+  {% else %}
+  <p class="muted">There's nothing yet to say which shelf it belongs on. Pick one below.</p>
+  {% endif %}
+
+  <form method="post" action="/books/{{ book.id }}/return">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="loan_id" value="{{ loan.id }}">
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <label>Shelf
+      <select name="location_id"{% if error %} aria-invalid="true"{% endif %}>
+        <option value="">No shelf for now</option>
+        {% for loc in locations %}
+        <option value="{{ loc.id }}"{% if (suggested and loc.id == suggested.id) or (not suggested and loc.id == book.location_id) %} selected{% endif %}>{{ loc.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="sticky-actions">
+      <button type="submit">{{ icon("check", 18) }} Returned</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

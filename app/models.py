@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Dialect,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -170,6 +172,59 @@ class Book(Base):
     genre: Mapped[Genre | None] = relationship()
     location: Mapped[Location | None] = relationship()
     added_by: Mapped[User | None] = relationship()
+    # Who has it now, if anyone (see Loan). Loaded with the book: the library list shows it.
+    current_loan: Mapped["Loan | None"] = relationship(
+        primaryjoin="and_(Loan.book_id == Book.id, Loan.returned_at.is_(None))",
+        viewonly=True,
+        uselist=False,
+        lazy="selectin",
+    )
+
+
+class Loan(Base):
+    """A physical book taken off its shelf, by a user or lent to a guest (by name).
+
+    The book keeps its usual shelf (`location_id`) while it's out; returning it closes the
+    loan and records the shelf it went back to, which may be a different one.
+    """
+
+    __tablename__ = "loans"
+    # One open loan per book: two people tapping "Take" at once can't both get it.
+    __table_args__ = (
+        Index(
+            "ix_loans_one_open_per_book",
+            "book_id",
+            unique=True,
+            sqlite_where=text("returned_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    borrower_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    guest_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    lent_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    from_location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL")
+    )
+    borrowed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    returned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    returned_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    returned_to_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL")
+    )
+
+    book: Mapped[Book] = relationship()
+    borrower: Mapped[User | None] = relationship(foreign_keys=[borrower_id])
+    lent_by: Mapped[User | None] = relationship(foreign_keys=[lent_by_id])
+    returned_to: Mapped[Location | None] = relationship(foreign_keys=[returned_to_id])
+
+    @property
+    def who(self) -> str:
+        """Display name of whoever has the book."""
+        if self.guest_name:
+            return self.guest_name
+        return self.borrower.username if self.borrower else "a former user"
 
 
 class RecCandidate(Base):

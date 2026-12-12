@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "macros.html" import cover %}
+{% from "icons.html" import icon %}
+{% block title %}Borrowed books · {{ app_name }}{% endblock %}
+{% macro loan_row(loan, show_who=true) -%}
+<li class="loan-row">
+  <a href="/books/{{ loan.book.id }}" class="loan-book">
+    {{ cover(loan.book) }}
+    <span class="loan-text">
+      <strong>{{ loan.book.title }}</strong>
+      <small class="muted">{% if show_who %}{{ loan.who }} · {% endif %}since {{ loan.borrowed_at.strftime("%-d %b %Y") }}</small>
+    </span>
+  </a>
+  <a role="button" class="secondary outline loan-return" href="/books/{{ loan.book.id }}/return">{{ icon("return", 16) }} Return</a>
+</li>
+{%- endmacro %}
+{% block content %}
+<h1>Borrowed books</h1>
+
+<h2 class="section-label">With you</h2>
+{% if mine %}
+<ul class="list-card loan-list">{% for loan in mine %}{{ loan_row(loan, show_who=false) }}{% endfor %}</ul>
+{% else %}
+<p class="muted">Nothing right now. Open a book and tap “Take this book” when you borrow one.</p>
+{% endif %}
+
+<h2 class="section-label">With others</h2>
+{% if others %}
+<ul class="list-card loan-list">{% for loan in others %}{{ loan_row(loan) }}{% endfor %}</ul>
+{% else %}
+<p class="muted">Every other book is on its shelf.</p>
+{% endif %}
+
+{% if returned %}
+<h2 class="section-label">Recently returned</h2>
+<ul class="list-card loan-list">
+  {% for loan in returned %}
+  <li class="loan-row">
+    <a href="/books/{{ loan.book.id }}" class="loan-book">
+      {{ cover(loan.book) }}
+      <span class="loan-text">
+        <strong>{{ loan.book.title }}</strong>
+        <small class="muted">{{ loan.who }} · back {{ loan.returned_at.strftime("%-d %b") }}{% if loan.returned_to %} · on {{ loan.returned_to.label }}{% endif %}</small>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
