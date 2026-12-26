@@ -1,5 +1,12 @@
 {% from "icons.html" import icon %}
 {# The landing view before anything is asked (also swapped back in when the question is cleared). #}
+{% if reading_now %}
+<a class="where" href="/reading/{{ reading_now.id }}">
+  {{ icon("edit", 22) }}
+  <span class="where-text"><small>Reading now · add a thought</small><strong>{{ reading_now.title }}</strong></span>
+  {{ icon("chevron-right", 18) }}
+</a>
+{% endif %}
 {% if picks %}
 <section class="shelf-row">
   <div class="shelf-head"><h2>Picked for you</h2><small class="muted">{{ "based on your shelves" if recent else "popular picks" }}</small></div>

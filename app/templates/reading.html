@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import cover %}
+{% block title %}My reading notes · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>My reading notes</h1>
+<p class="muted">Only you see your thoughts and chapter notes. How you felt about a whole book is shown on its page, with your name.</p>
+{% if readings %}
+<ul class="list-card loan-list">
+  {% for r in readings %}
+  <li class="loan-row">
+    <a href="/reading/{{ r.id }}{{ '/book' if r.feeling }}" class="loan-book">
+      {{ cover(r.book or r) }}
+      <span class="loan-text">
+        <strong>{{ r.title }}</strong>
+        <small class="muted">{{ r.feeling|truncate(140) if r.feeling else "Reading " ~ r.chapter_name(r.chapter) }}</small>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Nothing yet. Open a book in the <a href="/library">library</a> and tap “My reading notes”.</p>
+{% endif %}
+{% endblock %}

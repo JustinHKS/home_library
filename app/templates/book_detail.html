@@ -65,6 +65,30 @@
   {% endif %}
   {% endif %}
 
+  <a class="where notes-link" href="{{ "/reading/%d"|format(reading.id) if reading else "/books/%d/notes"|format(book.id) }}{{ "/book" if reading and reading.feeling }}">
+    {{ icon("edit", 22) }}
+    <span class="where-text">
+      <small>My reading notes</small>
+      <strong>{% if reading and reading.feeling %}Read it · open my notes{% elif reading %}Reading {{ reading.chapter_name(reading.chapter) }}{% else %}Start notes, or say how you felt{% endif %}</strong>
+    </span>
+    {{ icon("chevron-right", 18) }}
+  </a>
+
+  {% if opinions %}
+  <h2>What readers thought</h2>
+  <ul class="list-card">
+    {% for o in opinions %}
+    <li class="opinion">
+      <span class="avatar{{ '' if o.user.is_admin else ' member' }}" aria-hidden="true">{{ o.user.username[:1] }}</span>
+      <div>
+        <strong>{{ o.user.username }}</strong>{% if o.user_id == current_user.id %} <a href="/reading/{{ o.id }}/book">Edit</a>{% endif %}
+        <p class="notes">{{ o.feeling }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
   {% if copies %}
   <div class="notice">
     {{ icon("library", 20) }}

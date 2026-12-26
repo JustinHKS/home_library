@@ -930,3 +930,30 @@ button.chip { width: auto; margin: 0; }
 @media (min-width: 768px) {
   .loan-action { width: auto; display: inline-flex; padding-left: 1.5rem; padding-right: 1.5rem; }
 }
+
+/* --- Reading notes -------------------------------------------------------------------------- */
+.notes-link { background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.notes-link .icon { color: var(--forest); }
+.notes-page > h1 { font-size: 1.6rem; margin: 0.25rem 0 1rem; }
+.notes-page form { margin-bottom: 1.25rem; }
+.notes-page textarea { min-height: 6.5rem; resize: vertical; }
+.notes-page h2 { margin: 1.5rem 0 0.75rem; }
+.notes-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 1.25rem; padding: 0.25rem; background: var(--line-soft); border-radius: var(--radius); }
+.notes-tabs a { display: grid; place-items: center; min-height: 44px; border-radius: 11px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.notes-tabs a[aria-current="page"] { background: var(--card); color: var(--forest-dark); }
+.thought { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; padding: 0.6rem 0.9rem; }
+.thought small { color: var(--forest-dark); font-weight: 600; }
+.thought p, .answers dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answers dt { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.answers dd { margin-bottom: 0.75rem; }
+.answers dd:last-child { margin-bottom: 0; }
+.chapter-row { display: flex; align-items: center; gap: 0.75rem; }
+.chapter-row span { flex: 1; min-width: 0; }
+.chapter-row small { display: block; }
+.chapter-list > li { padding: 0.5rem 0.9rem; }
+.opinion { display: flex; gap: 0.75rem; padding: 0.8rem 0.9rem; }
+.opinion > div { flex: 1; min-width: 0; }
+.opinion .avatar { width: 2.25rem; height: 2.25rem; font-size: 1.05rem; }
+.opinion p { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.opinion a { margin-left: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.draft-note { display: block; margin: -0.5rem 0 0.75rem; color: var(--rust); font-weight: 600; }

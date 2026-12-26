@@ -45,4 +45,5 @@ uv run pre-commit install          # run lint and secret scanning on every commi
 - [x] M9 Ebooks: EPUB upload, download, Send to Dropbox
 - [x] M10 Discover: “what should I read?” recommendations (no LLM)
 - [x] Borrowing: take a book or lend it to a guest, with a suggested shelf on return
+- [x] Reading notes: private thoughts and recall by chapter, plus what each reader thought of the book
 - [ ] M11 Docs and screenshots

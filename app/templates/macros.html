@@ -1,4 +1,5 @@
 {# Shared template snippets. #}
+{% from "icons.html" import icon %}
 
 {# A book cover: the cached image if there is one, else a coloured placeholder with the title. #}
 {% macro cover(book, eager=false) -%}
@@ -30,4 +31,29 @@
   {%- else -%}<span class="spine c{{ (i * 3) % 8 }} w{{ (i * 5) % 4 }} h{{ (i * 2 + 1) % 5 }}"></span>{%- endif -%}
   {%- endfor -%}
 </div></div>
+{%- endmacro %}
+
+{# Reading notes: a list of caught thoughts, and the answers given at the end of a chapter. #}
+{% macro thought_list(thoughts, base, csrf_token, deletable=false) -%}
+<ul class="list-card">
+  {% for t in thoughts %}
+  <li class="thought">
+    <small>{{ "p. %d"|format(t.page) if t.page else "Note" }}</small>
+    <p>{{ t.text }}</p>
+    {% if deletable %}
+    <form method="post" action="{{ base }}/thoughts/{{ t.id }}/delete" class="inline-form" data-confirm="Delete this thought?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="link-button danger" aria-label="Delete this thought">{{ icon("trash", 18) }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+{% macro answers(note) -%}
+<dl class="card answers">
+  <dt>Main point</dt><dd>{{ note.point }}</dd>
+  {% if note.reaction %}<dt>What I thought of it</dt><dd>{{ note.reaction }}</dd>{% endif %}
+  {% if note.to_try %}<dt>To try</dt><dd>{{ note.to_try }}</dd>{% endif %}
+</dl>
 {%- endmacro %}

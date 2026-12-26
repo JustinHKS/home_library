@@ -1,0 +1,34 @@
+{% extends "notes_base.html" %}
+{% block notes %}
+<form method="post" action="{{ base }}/book" hx-boost="true" hx-disabled-elt="find button">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if reading and reading.question %}<p><strong>Your question:</strong> {{ reading.question }}</p>{% endif %}
+  <label>How did you feel about this book? <small>Shown on the book's page with your name, to everyone who uses this library. Saving it marks the book as finished.</small>
+    <textarea name="feeling" rows="6" maxlength="4000" data-draft="{{ draft }}-feeling">{{ reading.feeling if reading }}</textarea></label>
+  <button type="submit">Save</button>
+</form>
+{% if reading %}
+<h2>Chapters</h2>
+<ul class="list-card chapter-list">
+  {% for n, state, count in rows %}
+  <li class="chapter-row">
+    <span>{{ reading.chapter_name(n) }}<small class="muted">{{ state }}{% if count %} · {{ count }} thought{{ "" if count == 1 else "s" }}{% endif %}</small></span>
+    {% if state == "Done" %}
+    <a class="back-link" href="{{ base }}/chapters/{{ n }}" aria-label="Open notes on chapter {{ n }}">Open</a>
+    {% elif n != reading.chapter %}
+    <form method="post" action="{{ base }}/chapter" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="chapter" value="{{ n }}">
+      <button type="submit" class="link-button" aria-label="Read chapter {{ n }}">Read</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<a role="button" class="secondary loan-action" href="{{ base }}/setup">Edit chapters and question</a>
+<form method="post" action="{{ base }}/delete" data-confirm="Delete all your notes on “{{ title }}”? This can't be undone.">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="link-button danger">Delete my notes on this book</button>
+</form>
+{% endif %}
+{% endblock %}

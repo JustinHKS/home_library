@@ -17,7 +17,7 @@ from app.routers.deps import (
     schedule_cover_download,
 )
 from app.services import books as svc
-from app.services import covers, ebooks
+from app.services import covers, ebooks, reading
 from app.services import genres as genre_svc
 from app.services import locations as location_svc
 from app.services.genre_suggest import suggest_genre
@@ -224,13 +224,15 @@ async def create(
 
 
 @router.get("/books/{book_id}", response_class=HTMLResponse)
-def detail(request: Request, db: Db, book_id: int) -> HTMLResponse:
+def detail(request: Request, db: Db, user: CurrentUser, book_id: int) -> HTMLResponse:
     book = _get(db, book_id)
     copies = svc.find_copies(db, book.isbn13, exclude_id=book.id)
     context = {
         "active": "library",
         "book": book,
         "copies": copies,
+        "reading": reading.find_reading(db, user, book),
+        "opinions": reading.opinions(db, book),
         "dropbox_enabled": request.app.state.settings.dropbox_enabled,
     }
     return templates.TemplateResponse(request, "book_detail.html", context)

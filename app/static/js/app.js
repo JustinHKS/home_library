@@ -132,3 +132,39 @@ document.addEventListener("htmx:afterRequest", (event) => {
   form.querySelector(".upload-progress").hidden = true;
   if (event.detail.successful) form.reset();
 });
+
+// <textarea data-draft="unique-key"> keeps unsaved text on this device until the server has it,
+// so a dropped connection or a closed app never loses a note. Use it in an hx-boost form: then
+// a failed save also leaves the page, and the text, where they were.
+const draftKey = (field) => `draft:${field.dataset.draft}`;
+const drafts = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, text) { try { localStorage.setItem(key, text); } catch { /* storage is off or full */ } },
+  drop(key) { try { localStorage.removeItem(key); } catch { /* storage is off */ } },
+};
+document.addEventListener("input", (event) => {
+  const field = event.target.closest?.("[data-draft]");
+  if (field) drafts.set(draftKey(field), field.value);
+});
+document.addEventListener("htmx:load", (event) => {
+  event.detail.elt.querySelectorAll?.("[data-draft]").forEach((field) => {
+    const text = drafts.get(draftKey(field));
+    if (text === null || text === field.value) return;
+    field.value = text;
+    // Say so: otherwise an abandoned edit looks like the saved text.
+    const note = document.createElement("small");
+    note.className = "draft-note";
+    note.setAttribute("role", "status");
+    note.textContent = "Restored from this device. Not saved yet.";
+    field.after(note);
+  });
+});
+document.addEventListener("htmx:beforeSwap", (event) => {
+  const { xhr, requestConfig } = event.detail;
+  // Exactly 200: an expired login answers 204 and a rejected note 400, and neither was saved.
+  if (xhr.status !== 200 || requestConfig.verb !== "post") return;
+  requestConfig.elt.querySelectorAll("[data-draft]").forEach((field) => {
+    // Keep anything typed after Save was tapped.
+    if (drafts.get(draftKey(field)) === requestConfig.formData.get(field.name)) drafts.drop(draftKey(field));
+  });
+});

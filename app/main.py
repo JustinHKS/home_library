@@ -26,6 +26,7 @@ from app.routers import (
     loans,
     locations,
     pages,
+    reading,
     scan,
 )
 from app.security import add_security_headers
@@ -102,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(discover.router)
     app.include_router(books.router)
     app.include_router(loans.router)
+    app.include_router(reading.router)
     app.include_router(scan.router)
     app.include_router(export.router)
     app.include_router(ebooks.router)

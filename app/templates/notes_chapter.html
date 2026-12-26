@@ -1,0 +1,40 @@
+{% extends "notes_base.html" %}
+{% from "macros.html" import answers, thought_list %}
+{% block notes %}
+{% if asking %}
+{% set key = "%s-%d"|format(draft, number) %}
+<h2>Close the book on {{ reading.chapter_name(number) }}</h2>
+<p class="muted">Answer from memory. {% if thoughts %}Your saved thoughts come back after this.{% endif %}</p>
+<form method="post" action="{{ base }}/chapters/{{ number }}" hx-boost="true" hx-disabled-elt="find button">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>What was the main point?
+    <textarea name="point" required maxlength="4000" data-draft="{{ key }}-point">{{ note.point if note }}</textarea></label>
+  <label>What do you think of it? <small>Optional</small>
+    <textarea name="reaction" maxlength="4000" data-draft="{{ key }}-reaction">{{ note.reaction if note }}</textarea></label>
+  <label>One thing to try <small>Optional</small>
+    <textarea name="to_try" maxlength="4000" data-draft="{{ key }}-to_try">{{ note.to_try if note }}</textarea></label>
+  <button type="submit">{{ "Save and show my thoughts" if thoughts else "Save" }}</button>
+</form>
+{% if not note %}
+<form method="post" action="{{ base }}/chapters/{{ number }}/skip">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="secondary">Nothing to note, skip</button>
+</form>
+{% endif %}
+{% else %}
+<h2>{{ reading.chapter_name(number) }}</h2>
+{{ answers(note) }}
+<p><a href="{{ base }}/chapters/{{ number }}?edit=1">Edit my answers</a></p>
+<h2>My thoughts from this chapter</h2>
+{% if thoughts %}{{ thought_list(thoughts, base, csrf_token) }}{% else %}<p class="muted">No thoughts saved in this chapter.</p>{% endif %}
+{% if is_last %}
+<a role="button" class="loan-action" href="{{ base }}/book">Go to the whole book</a>
+{% elif number == reading.chapter and number < 999 %}
+<form method="post" action="{{ base }}/chapter">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="chapter" value="{{ number + 1 }}">
+  <button type="submit">Start chapter {{ number + 1 }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

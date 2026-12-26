@@ -60,7 +60,7 @@ def delete(request: Request, db: Db, admin: AdminUser, user_id: int) -> Redirect
     name = target.username
     try:
         svc.delete_user(db, admin, target)
-        flash(request, f"Deleted {name}. Books they added are kept.")
+        flash(request, f"Deleted {name}. Books they added are kept; their reading notes are gone.")
     except UserError as exc:
         flash(request, str(exc), "error")
     return _back()

@@ -1,0 +1,24 @@
+{# Shared frame for one user's notes on one book. hx-history="false" keeps these private pages
+   out of htmx's localStorage snapshot cache. #}
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Notes: {{ title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="notes-page" hx-history="false">
+  {% if book_id %}
+  <a class="back-link" href="/books/{{ book_id }}">{{ icon("chevron-left", 18) }} Book page</a>
+  {% else %}
+  <a class="back-link" href="/reading">{{ icon("chevron-left", 18) }} My reading notes</a>
+  {% endif %}
+  <h1>{{ title }}</h1>
+  {% if reading %}
+  <nav class="notes-tabs" aria-label="Notes">
+    <a href="{{ base }}"{% if tab == "read" %} aria-current="page"{% endif %}>Read</a>
+    <a href="{{ base }}/recap"{% if tab == "recap" %} aria-current="page"{% endif %}>Recap</a>
+    <a href="{{ base }}/book"{% if tab == "book" %} aria-current="page"{% endif %}>Whole book</a>
+  </nav>
+  {% endif %}
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  {% block notes %}{% endblock %}
+</div>
+{% endblock %}

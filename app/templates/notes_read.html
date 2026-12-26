@@ -1,0 +1,35 @@
+{% extends "notes_base.html" %}
+{% from "macros.html" import thought_list %}
+{% block notes %}
+<form method="post" action="{{ base }}/chapter">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>Chapter
+    {% if reading.titles %}
+    <select name="chapter" data-autosubmit>
+      {% for n in range(1, [reading.titles|length, reading.chapter]|max + 1) %}
+      <option value="{{ n }}"{% if n == reading.chapter %} selected{% endif %}>{{ reading.chapter_name(n) }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
+    <input name="chapter" type="number" inputmode="numeric" min="1" max="999" value="{{ reading.chapter }}" required data-autosubmit>
+    {% endif %}
+  </label>
+</form>
+<form method="post" action="{{ base }}/thoughts" hx-boost="true" hx-disabled-elt="find button">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="chapter" value="{{ reading.chapter }}">
+  <label>What crossed your mind?
+    <textarea name="text" required maxlength="4000" placeholder="A few messy words is enough" data-draft="{{ draft }}-thought"></textarea></label>
+  <label>Page <small>Optional</small>
+    <input name="page" type="number" inputmode="numeric" min="1" max="9999"{% if thoughts and thoughts[-1].page %} placeholder="Last was {{ thoughts[-1].page }}"{% endif %}></label>
+  <button type="submit">Save thought</button>
+  <small class="muted">To speak instead, tap the box, then the mic on your phone's keyboard.</small>
+</form>
+<a role="button" class="secondary loan-action" href="{{ base }}/chapters/{{ reading.chapter }}">{{ "Open my chapter notes" if note and not note.skipped else "Finish this chapter" }}</a>
+<h2>Thoughts in this chapter</h2>
+{% if thoughts %}
+{{ thought_list(thoughts|reverse|list, base, csrf_token, deletable=true) }}
+{% else %}
+<p class="muted">Nothing saved yet. Catch the first thing that makes you stop.</p>
+{% endif %}
+{% endblock %}

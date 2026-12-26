@@ -93,7 +93,7 @@ def set_admin(db: Session, actor: User, target: User, is_admin: bool) -> None:
 
 
 def delete_user(db: Session, actor: User, target: User) -> None:
-    """Remove an account. Their books stay (added_by becomes empty)."""
+    """Remove an account. Their books stay (added_by becomes empty); their reading notes go."""
     if target.id == actor.id:
         raise UserError("You can't delete your own account here.")
     if target.is_admin and _admin_count(db) <= 1:

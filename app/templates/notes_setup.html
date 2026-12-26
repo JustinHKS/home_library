@@ -1,0 +1,17 @@
+{% extends "notes_base.html" %}
+{% block notes %}
+{% if not reading %}
+<p class="muted">Only you see your thoughts and chapter notes. Already read it? <a href="{{ base }}/book">Just say how you felt about it</a>.</p>
+{% endif %}
+<form method="post" action="{{ base }}/setup" hx-boost="true" hx-disabled-elt="find button">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>What do you want from this book? <small>Optional</small>
+    <textarea name="question" maxlength="4000" data-draft="{{ draft }}-question">{{ reading.question if reading }}</textarea></label>
+  <label>Chapters, one per line <small>Optional. Leave it empty to just number them.</small>
+    <textarea name="titles" rows="8" data-draft="{{ draft }}-titles">{{ reading.chapter_titles if reading }}</textarea></label>
+  {% if reading %}<p class="muted">Notes stay with their chapter number.</p>{% endif %}
+  <label>Chapter you're on
+    <input name="chapter" type="number" inputmode="numeric" min="1" max="999" value="{{ reading.chapter if reading else 1 }}" required></label>
+  <button type="submit">{{ "Save" if reading else "Start reading" }}</button>
+</form>
+{% endblock %}

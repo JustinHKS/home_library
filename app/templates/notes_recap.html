@@ -1,0 +1,19 @@
+{% extends "notes_base.html" %}
+{% from "macros.html" import answers %}
+{% block notes %}
+<h2>Before you read on</h2>
+{% if notes %}
+<label>What do you remember so far? <small>Just for you: this isn't saved.</small>
+  <textarea placeholder="Half-remembered is fine"></textarea></label>
+<details>
+  <summary role="button">Show my chapter notes</summary>
+  {% for note in notes %}
+  <h2>{{ reading.chapter_name(note.number) }}</h2>
+  {{ answers(note) }}
+  {% endfor %}
+  <a role="button" class="loan-action" href="{{ base }}">Continue reading</a>
+</details>
+{% else %}
+<p class="muted">Finish your first chapter and your notes on it will be here for next time.</p>
+{% endif %}
+{% endblock %}

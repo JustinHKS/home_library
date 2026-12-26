@@ -8,8 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app.auth import require_admin
+from app.auth import CurrentUser, require_admin
 from app.routers.deps import PROTECTED, Db, HttpClient
+from app.services.reading import my_readings
 from app.services.recs import engine, pool
 from app.services.recs.embed import Embedder
 from app.services.recs.index import RecIndex
@@ -83,7 +84,7 @@ def _results_context(request: Request, results: engine.Results, q: str) -> dict[
 
 @router.get("/", response_class=HTMLResponse)
 def discover(
-    request: Request, db: Db, q: Annotated[str, Query(max_length=300)] = ""
+    request: Request, db: Db, user: CurrentUser, q: Annotated[str, Query(max_length=300)] = ""
 ) -> HTMLResponse:
     state = request.app.state
     index = index_for(state, db)
@@ -92,6 +93,7 @@ def discover(
     home = _home_sections(index, embedder, request) if results is None else {}
     context = {
         **home,
+        "reading_now": next((r for r in my_readings(db, user) if not r.feeling), None),
         "active": "discover",
         "q": q,
         "results": results,

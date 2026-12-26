@@ -6,11 +6,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.errors import UserError
-from app.models import EBOOK, PHYSICAL, Book, Genre, Location, User
+from app.models import EBOOK, PHYSICAL, Book, Genre, Location, Reading, User
 from app.services.isbn import to_isbn13
 
 PER_PAGE = 24
@@ -158,6 +158,12 @@ def create_book(db: Session, data: BookData, added_by: User | None) -> Book:
 
 def update_book(db: Session, book: Book, data: BookData) -> None:
     _apply(book, data)
+    # Reading notes keep their own title and authors (they outlive the book): correct those too.
+    db.execute(
+        update(Reading)
+        .where(Reading.book_id == book.id)
+        .values(title=book.title, authors=book.authors, updated_at=Reading.updated_at)
+    )
     db.commit()
 
 

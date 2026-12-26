@@ -227,6 +227,81 @@ class Loan(Base):
         return self.borrower.username if self.borrower else "a former user"
 
 
+class Reading(Base):
+    """One user's own notes on a book they read. Private, even from admins, except `feeling`:
+    their verdict on the whole book, which every user sees on the book's page with their name.
+
+    They belong to the reader and the book itself, not to a copy in the catalogue: every
+    copy (paper or ebook) opens the same notes, and they outlive a deleted copy, which is why
+    the title and authors are kept here too. Deleting the user deletes them.
+    """
+
+    __tablename__ = "readings"
+    __table_args__ = (UniqueConstraint("user_id", "book_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # The copy the notes were started from; empty once that copy is deleted.
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(500))
+    authors: Mapped[str] = mapped_column(String(500), default="")
+    question: Mapped[str] = mapped_column(Text, default="")  # what they want from the book
+    chapter_titles: Mapped[str] = mapped_column(Text, default="")  # one per line, may be empty
+    chapter: Mapped[int] = mapped_column(Integer, default=1)  # the one being read now
+    feeling: Mapped[str] = mapped_column(Text, default="")  # SHARED with all users; set = finished
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    book: Mapped[Book | None] = relationship()
+    user: Mapped[User] = relationship()
+    chapter_notes: Mapped[list["ChapterNote"]] = relationship(
+        order_by="ChapterNote.number", cascade="all, delete-orphan", passive_deletes=True
+    )
+    thoughts: Mapped[list["Thought"]] = relationship(
+        order_by="Thought.id", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def titles(self) -> list[str]:
+        return self.chapter_titles.splitlines()
+
+    def chapter_name(self, number: int) -> str:
+        titles = self.titles
+        return f"{number}. {titles[number - 1]}" if number <= len(titles) else f"Chapter {number}"
+
+
+class ChapterNote(Base):
+    """What the reader recalled at the end of a chapter, or that they skipped it."""
+
+    __tablename__ = "chapter_notes"
+    __table_args__ = (UniqueConstraint("reading_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reading_id: Mapped[int] = mapped_column(ForeignKey("readings.id", ondelete="CASCADE"))
+    number: Mapped[int]
+    point: Mapped[str] = mapped_column(Text, default="")
+    reaction: Mapped[str] = mapped_column(Text, default="")
+    to_try: Mapped[str] = mapped_column(Text, default="")
+    skipped: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Thought(Base):
+    """Something that crossed the reader's mind mid-chapter."""
+
+    __tablename__ = "thoughts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reading_id: Mapped[int] = mapped_column(
+        ForeignKey("readings.id", ondelete="CASCADE"), index=True
+    )
+    chapter: Mapped[int]
+    page: Mapped[int | None]
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class RecCandidate(Base):
     """A book we *don't* necessarily own, gathered from Open Library for recommendations.
 

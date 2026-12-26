@@ -27,7 +27,7 @@
         <button type="submit" class="link-button">Make admin</button>
       </form>
       {% endif %}
-      <form method="post" action="/admin/users/{{ user.id }}/delete" class="inline-form" data-confirm="Delete {{ user.username }}? Books they added are kept.">
+      <form method="post" action="/admin/users/{{ user.id }}/delete" class="inline-form" data-confirm="Delete {{ user.username }}? Books they added are kept, but their reading notes are deleted.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="link-button danger">Delete</button>
       </form>
