@@ -1,6 +1,8 @@
 """Admin: manage users (grant/remove admin, delete)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.auth import AdminUser, require_admin, verify_csrf
@@ -29,6 +31,7 @@ def _back() -> RedirectResponse:
 @router.get("", response_class=HTMLResponse)
 def list_page(request: Request, db: Db) -> HTMLResponse:
     context = {"active": "more", "users": svc.list_users_with_counts(db)}
+    context["cloudflare"] = request.app.state.settings.cloudflare_login_enabled
     return templates.TemplateResponse(request, "admin_users.html", context)
 
 
@@ -49,6 +52,19 @@ def make_member(request: Request, db: Db, admin: AdminUser, user_id: int) -> Red
     try:
         svc.set_admin(db, admin, target, False)
         flash(request, f"{target.username} is no longer an admin.")
+    except UserError as exc:
+        flash(request, str(exc), "error")
+    return _back()
+
+
+@router.post("/{user_id}/email")
+def set_email(
+    request: Request, db: Db, user_id: int, email: Annotated[str, Form()] = ""
+) -> RedirectResponse:
+    target = _get(db, user_id)
+    try:
+        svc.set_email(db, target, email)
+        flash(request, f"Saved {target.username}'s Cloudflare email.")
     except UserError as exc:
         flash(request, str(exc), "error")
     return _back()

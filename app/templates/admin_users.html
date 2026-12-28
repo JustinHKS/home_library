@@ -13,6 +13,13 @@
     <span class="who">
       <strong>{{ user.username }}</strong>{% if user.id == current_user.id %} <small class="muted">(you)</small>{% endif %}
       <small class="muted">{{ "Admin" if user.is_admin else "Member" }} · joined {{ user.created_at.strftime("%-d %b %Y") }} · {{ count }} book{{ '' if count == 1 else 's' }} added</small>
+      {% if cloudflare %}
+      <form method="post" action="/admin/users/{{ user.id }}/email" class="email-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="email" name="email" value="{{ user.email or '' }}" placeholder="Cloudflare email" aria-label="Cloudflare email for {{ user.username }}" autocomplete="off">
+        <button type="submit" class="link-button">Save</button>
+      </form>
+      {% endif %}
     </span>
     {% if user.id != current_user.id %}
     <span class="row-actions">

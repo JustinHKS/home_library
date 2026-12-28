@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     dropbox_app_key: str | None = None
     dropbox_app_secret: str | None = None
     dropbox_default_folder: str = "/Books"
+    # Sign in with Cloudflare (optional; docs/DEPLOY.md). When unset the button is hidden.
+    cloudflare_login_issuer: str | None = None
+    cloudflare_login_client_id: str | None = None
+    cloudflare_login_client_secret: str | None = None
     # Recommendations: semantic matching with a small local embedding model (fastembed/ONNX).
     # The Docker image bakes the model into /app/models; set SEMANTIC_SEARCH=false to use
     # keyword matching only.
@@ -41,6 +45,14 @@ class Settings(BaseSettings):
     @property
     def dropbox_enabled(self) -> bool:
         return bool(self.dropbox_app_key and self.dropbox_app_secret)
+
+    @property
+    def cloudflare_login_enabled(self) -> bool:
+        return bool(
+            self.cloudflare_login_issuer
+            and self.cloudflare_login_client_id
+            and self.cloudflare_login_client_secret
+        )
 
     @property
     def database_url(self) -> str:

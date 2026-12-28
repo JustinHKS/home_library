@@ -11,6 +11,7 @@ from app.errors import UserError
 from app.models import User
 
 USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_RULES = "2 to 32 characters: letters, numbers, dot, dash or underscore"
 
 
@@ -58,6 +59,23 @@ def set_password(db: Session, username: str, password: str) -> None:
     validate_password(password)
     user.password_hash = hash_password(password)
     db.commit()
+
+
+def set_email(db: Session, target: User, email: str) -> None:
+    """The address this person signs in to Cloudflare with. Empty removes it."""
+    email = email.strip().lower()
+    if email and (len(email) > 254 or not EMAIL_PATTERN.fullmatch(email)):
+        raise UserError("That doesn't look like an email address.")
+    target.email = email or None
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise UserError("Someone else already has that email address.") from None
+
+
+def get_user_by_email(db: Session, email: str) -> User | None:
+    return db.scalar(select(User).where(User.email == email.strip().lower()))
 
 
 def list_users_with_counts(db: Session) -> list[tuple[User, int]]:

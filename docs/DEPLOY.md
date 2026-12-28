@@ -137,6 +137,22 @@ Admins can also start a refresh from the Discover page while the pool is empty.
 5. Each person opens **More → Send ebooks to Dropbox**, connects their Dropbox and sets the folder
    their e-reader syncs. A new app is in "development" mode, which allows up to 500 linked users.
 
+## Optional: sign in with Cloudflare
+
+Adds **Continue with Cloudflare** to the sign-in page, next to the password. It opens only accounts that an admin
+gave an email address.
+
+1. **Cloudflare Zero Trust → Access controls → Applications → Create new application → SaaS application**: type the
+   name `Home Library`, choose **OIDC**, and set scopes `openid`, `email`, `profile`; redirect URL
+   `https://books.yourdomain.com/login/cloudflare/callback` (your `PUBLIC_BASE_URL`); **PKCE** on; and an Allow
+   policy with the emails of the people who may use it. The client secret is shown only once.
+2. Put the issuer, client ID and client secret in the Pi's `.env` as `CLOUDFLARE_LOGIN_ISSUER`,
+   `CLOUDFLARE_LOGIN_CLIENT_ID` and `CLOUDFLARE_LOGIN_CLIENT_SECRET`, then run
+   `docker compose -f docker-compose.prod.yml up -d` there.
+3. In the app, open **More → Users** and fill in each person's Cloudflare email.
+
+Taking someone off the Cloudflare policy doesn't sign them out here or stop their password.
+
 ## Troubleshooting
 
 | Symptom | Check |

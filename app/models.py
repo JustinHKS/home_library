@@ -60,6 +60,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Set by an admin: whoever signs in to Cloudflare with this address gets this account.
+    email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)
     # Admins can invite people. Users made with the CLI are admins; invited users are not.
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

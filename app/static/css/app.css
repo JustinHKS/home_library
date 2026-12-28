@@ -628,6 +628,12 @@ img.scan-cover { padding: 0; background: var(--line-soft); }
 .row-actions { display: flex; gap: 0.25rem; align-items: center; padding-right: 0.5rem; font-size: 0.9rem; }
 .row-actions > a, .row-actions .link-button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.5rem; font-weight: 600; text-decoration: none; }
 
+.email-form { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0 0; }
+.email-form input[type="email"] { margin: 0; flex: 1; min-width: 0; max-width: 20rem; }
+.email-form .link-button { min-height: 2.75rem; width: auto; margin: 0; }
+.cloudflare-login { display: block; width: 100%; text-align: center; }
+.login-or { text-align: center; color: var(--muted); margin: 0.75rem 0; }
+
 /* Genres: cards with a coloured top edge. */
 .genre-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 .genre-list > li {
