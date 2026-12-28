@@ -139,8 +139,9 @@ Admins can also start a refresh from the Discover page while the pool is empty.
 
 ## Optional: sign in with Cloudflare
 
-Adds **Continue with Cloudflare** to the sign-in page, next to the password. It opens only accounts that an admin
-gave an email address.
+Adds **Continue with Cloudflare** to the sign-in page. It opens only accounts that an admin gave an email address, and
+it replaces passwords for everyone except admins, who can still use one at `/login?password=1`. So give every member an
+email first (step 3), or they can't get in. New people who join with an invite link get theirs from Cloudflare.
 
 1. **Cloudflare Zero Trust → Access controls → Applications → Create new application → SaaS application**: type the
    name `Home Library`, choose **OIDC**, and set scopes `openid`, `email`, `profile`; redirect URL
@@ -151,7 +152,8 @@ gave an email address.
    `docker compose -f docker-compose.prod.yml up -d` there.
 3. In the app, open **More → Users** and fill in each person's Cloudflare email.
 
-Taking someone off the Cloudflare policy doesn't sign them out here or stop their password.
+Taking someone off the Cloudflare policy stops new sign-ins, but doesn't sign them out here. Delete them under
+**More → Users** to do that.
 
 ## Troubleshooting
 

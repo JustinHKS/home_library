@@ -632,7 +632,7 @@ img.scan-cover { padding: 0; background: var(--line-soft); }
 .email-form input[type="email"] { margin: 0; flex: 1; min-width: 0; max-width: 20rem; }
 .email-form .link-button { min-height: 2.75rem; width: auto; margin: 0; }
 .cloudflare-login { display: block; width: 100%; text-align: center; }
-.login-or { text-align: center; color: var(--muted); margin: 0.75rem 0; }
+.cloudflare-login + form { margin-top: 1.5rem; }
 
 /* Genres: cards with a coloured top edge. */
 .genre-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }

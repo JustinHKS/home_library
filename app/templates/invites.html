@@ -2,7 +2,7 @@
 {% block title %}Invites · {{ app_name }}{% endblock %}
 {% block content %}
 <h1>Invite people</h1>
-<p class="muted">Create a single-use link and send it to someone. They choose their own username and password.</p>
+<p class="muted">Create a single-use link and send it to someone. {% if cloudflare %}They choose a username and sign in with Cloudflare, so add their email to the list of allowed people in Cloudflare too.{% else %}They choose their own username and password.{% endif %}</p>
 
 {% if new_link %}
 <article class="invite-new" aria-live="polite">

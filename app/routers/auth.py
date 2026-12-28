@@ -18,28 +18,38 @@ from app.auth import (
     verify_csrf,
 )
 from app.db import get_db
+from app.errors import UserError
 from app.routers.deps import HttpClient
 from app.security import client_ip
 from app.services import cloudflare
 from app.services.dropbox import Pkce
+from app.services.invites import InviteError, accept_invite
 from app.services.users import get_user_by_email
 from app.templating import templates
 
 router = APIRouter(dependencies=[Depends(verify_csrf)])
 
 _OIDC_KEY = "cloudflare_login"
+INVITE_KEY = "cloudflare_invite"  # set by routers/invites.py: {"token", "username"}
 
 
 def _login_page(
-    request: Request, context: dict[str, object], status_code: int = status.HTTP_200_OK
+    request: Request,
+    context: dict[str, object],
+    status_code: int = status.HTTP_200_OK,
+    *,
+    password: bool = False,
 ) -> HTMLResponse:
-    context["cloudflare"] = request.app.state.settings.cloudflare_login_enabled
+    """With Cloudflare sign-in on, the password form is only for admins, at /login?password=1."""
+    cloudflare_on = request.app.state.settings.cloudflare_login_enabled
+    context["cloudflare"] = cloudflare_on
+    context["password"] = password or not cloudflare_on
     return templates.TemplateResponse(request, "login.html", context, status_code=status_code)
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_form(request: Request, next: str = "/") -> HTMLResponse:
-    return _login_page(request, {"next": safe_next(next)})
+def login_form(request: Request, next: str = "/", password: str = "") -> HTMLResponse:
+    return _login_page(request, {"next": safe_next(next)}, password=bool(password))
 
 
 @router.post("/login", response_model=None)
@@ -61,12 +71,13 @@ def login(
     # trying passwords across many usernames).
     if not ip_limiter.try_acquire(ip) or not limiter.try_acquire(key):
         context["error"] = "Too many failed attempts. Try again in a few minutes."
-        return _login_page(request, context, status.HTTP_429_TOO_MANY_REQUESTS)
+        return _login_page(request, context, status.HTTP_429_TOO_MANY_REQUESTS, password=True)
 
     user = authenticate(db, username, password)
-    if user is None:
+    # With Cloudflare sign-in on, a password only works for admins.
+    if user is None or (request.app.state.settings.cloudflare_login_enabled and not user.is_admin):
         context["error"] = "Incorrect username or password."
-        return _login_page(request, context, status.HTTP_401_UNAUTHORIZED)
+        return _login_page(request, context, status.HTTP_401_UNAUTHORIZED, password=True)
 
     # The username limit is cleared. The IP limit only gives back this successful attempt:
     # resetting it would let anyone with a valid account log in between guesses to bypass it,
@@ -115,6 +126,7 @@ async def cloudflare_callback(
 ) -> Response:
     settings = request.app.state.settings
     pending = request.session.pop(_OIDC_KEY, None)
+    invite = request.session.pop(INVITE_KEY, None)
     # The state ties this callback to the sign-in this browser started (login CSRF).
     if (
         not settings.cloudflare_login_enabled
@@ -122,7 +134,7 @@ async def cloudflare_callback(
         or not code
         or not secrets.compare_digest(str(pending["state"]).encode(), state.encode())
     ):
-        error = "Cloudflare sign-in didn't work. Try again, or use your password."
+        error = "Cloudflare sign-in didn't work. Please try again."
         return _login_page(request, {"next": "/", "error": error}, status.HTTP_400_BAD_REQUEST)
     context: dict[str, object] = {"next": pending["next"]}
     try:
@@ -139,6 +151,15 @@ async def cloudflare_callback(
     except cloudflare.CloudflareError as exc:
         return _login_page(request, {**context, "error": str(exc)}, status.HTTP_400_BAD_REQUEST)
     user = get_user_by_email(db, email)
+    if user is None and isinstance(invite, dict):
+        try:
+            user = accept_invite(
+                db, invite["token"], invite["username"], secrets.token_urlsafe(32), email=email
+            )
+        except (InviteError, UserError) as exc:
+            db.rollback()
+            error = f"{exc} Open your invite link again."
+            return _login_page(request, {**context, "error": error}, status.HTTP_400_BAD_REQUEST)
     if user is None:
         context["error"] = f"No account here uses {email}. Ask whoever runs this library to add it."
         return _login_page(request, context, status.HTTP_403_FORBIDDEN)

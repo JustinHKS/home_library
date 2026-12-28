@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from app.auth import AdminUser, log_in, require_admin, verify_csrf
 from app.config import Settings
 from app.errors import UserError
+from app.routers.auth import INVITE_KEY
 from app.routers.deps import Db
 from app.services import invites
-from app.services.users import USERNAME_RULES
+from app.services.users import USERNAME_RULES, get_user, validate_username
 from app.templating import templates
 
 admin_router = APIRouter(
@@ -34,6 +35,7 @@ def _admin_page(
         "invites": invites.list_invites(db),
         "default_days": invites.DEFAULT_EXPIRY_DAYS,
         "max_days": invites.MAX_EXPIRY_DAYS,
+        "cloudflare": request.app.state.settings.cloudflare_login_enabled,
         **extra,
     }
     return templates.TemplateResponse(request, "invites.html", context, status_code=status_code)
@@ -73,7 +75,13 @@ def signup_form(request: Request, token: str, db: Db) -> HTMLResponse:
             request, "invite_invalid.html", status_code=status.HTTP_410_GONE
         )
     return templates.TemplateResponse(
-        request, "invite_accept.html", {"token": token, "username_rules": USERNAME_RULES}
+        request,
+        "invite_accept.html",
+        {
+            "token": token,
+            "username_rules": USERNAME_RULES,
+            "cloudflare": request.app.state.settings.cloudflare_login_enabled,
+        },
     )
 
 
@@ -83,11 +91,30 @@ def signup(
     token: str,
     db: Db,
     username: Annotated[str, Form()],
-    password: Annotated[str, Form()],
-    password_confirm: Annotated[str, Form()],
+    password: Annotated[str, Form()] = "",
+    password_confirm: Annotated[str, Form()] = "",
 ) -> Response:
-    context = {"token": token, "username": username, "username_rules": USERNAME_RULES}
+    cloudflare_on = request.app.state.settings.cloudflare_login_enabled
+    context = {
+        "token": token,
+        "username": username,
+        "username_rules": USERNAME_RULES,
+        "cloudflare": cloudflare_on,
+    }
     try:
+        if cloudflare_on:
+            # No password: the account is made when they come back from Cloudflare, which also
+            # tells us their email (routers/auth.py). A link, not a redirect: the CSP doesn't let
+            # a form lead to another site.
+            if invites.find_usable(db, token) is None:
+                raise invites.InviteError
+            name = validate_username(username)
+            if get_user(db, name):
+                raise UserError(f"The username '{name}' is taken.")
+            request.session[INVITE_KEY] = {"token": token, "username": name}
+            return templates.TemplateResponse(
+                request, "invite_accept.html", {**context, "username": name, "ready": True}
+            )
         if password != password_confirm:
             raise UserError("Passwords don't match.")
         user = invites.accept_invite(db, token, username, password)

@@ -12,20 +12,21 @@
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
   {% if cloudflare %}
   <a role="button" class="cloudflare-login" href="/login/cloudflare?{{ {'next': next}|urlencode }}">Continue with Cloudflare</a>
-  <p class="login-or">or use your password</p>
   {% endif %}
+  {% if password %}
   <form method="post" action="/login">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="next" value="{{ next }}">
     <label>Username
       <input name="username" value="{{ username or '' }}" autocomplete="username"
-             autocapitalize="none" required{{ '' if cloudflare else ' autofocus' }}>
+             autocapitalize="none" required autofocus>
     </label>
     <label>Password
       <input type="password" name="password" autocomplete="current-password" required>
     </label>
     <button type="submit">Sign in</button>
   </form>
+  {% endif %}
 </article>
 <p class="login-foot">No account? Ask whoever runs this library for an invite link.</p>
 {% endblock %}

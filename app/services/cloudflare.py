@@ -56,7 +56,7 @@ async def signed_in_email(
     nonce: str,
 ) -> str:
     """Trade the code for the email address Cloudflare vouches for."""
-    failed = CloudflareError("Cloudflare sign-in didn't work. Try again, or use your password.")
+    failed = CloudflareError("Cloudflare sign-in didn't work. Please try again.")
     try:
         response = await client.post(
             f"{issuer}/token",

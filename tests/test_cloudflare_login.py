@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import User
-from app.services import users
-from tests.conftest import get_csrf
+from app.services import invites, users
+from tests.conftest import TEST_PASSWORD, get_csrf
 
 ISSUER = "https://team.cloudflareaccess.com/cdn-cgi/access/sso/oidc/abc"
 
@@ -132,3 +132,53 @@ def test_members_cannot_set_emails(
         f"/admin/users/{member.id}/email", data={"csrf_token": token, "email": "x@example.com"}
     )
     assert reply.status_code == 403
+
+
+def password_login(client: TestClient, username: str) -> int:
+    page = "/login?password=1"
+    data = {"username": username, "password": TEST_PASSWORD, "csrf_token": get_csrf(client, page)}
+    return client.post("/login", data=data, follow_redirects=False).status_code
+
+
+def test_only_admins_can_still_use_a_password(
+    cloudflare_app: FastAPI, client: TestClient, user: User, member: User
+) -> None:
+    assert 'type="password"' not in client.get("/login").text
+    assert password_login(client, "bob") == 401
+    assert password_login(client, "alice") == 303
+
+
+def test_joining_with_an_invite(
+    cloudflare_app: FastAPI, client: TestClient, db: Session, user: User
+) -> None:
+    _, token = invites.create_invite(db, user)
+    path = f"/invite/{token}"
+    page = client.get(path).text
+    assert 'type="password"' not in page
+
+    def choose(username: str) -> str:
+        data = {"username": username, "csrf_token": get_csrf(client, path)}
+        return client.post(path, data=data).text
+
+    assert "is taken" in choose("alice")
+    assert "Continue with Cloudflare" in choose("Carol")
+    assert users.get_user(db, "carol") is None  # not until Cloudflare says who it is
+    assert sign_in(client, email="Carol@example.com") == (303, "/library")
+    carol = users.get_user(db, "carol")
+    assert carol is not None and carol.email == "carol@example.com" and not carol.is_admin
+    assert client.get(path).status_code == 410  # used up
+
+    # Without a new invite, someone unknown is still refused.
+    client.cookies.clear()
+    assert sign_in(client, email="dave@example.com")[0] == 403
+
+
+def test_a_revoked_invite_makes_no_account(
+    cloudflare_app: FastAPI, client: TestClient, db: Session, user: User
+) -> None:
+    invite, token = invites.create_invite(db, user)
+    path = f"/invite/{token}"
+    client.post(path, data={"username": "carol", "csrf_token": get_csrf(client, path)})
+    invites.revoke_invite(db, invite.id)
+    assert sign_in(client, email="carol@example.com")[0] == 400
+    assert users.get_user(db, "carol") is None

@@ -50,7 +50,9 @@ def find_usable(db: Session, token: str, now: datetime | None = None) -> Invitat
     return invite
 
 
-def accept_invite(db: Session, token: str, username: str, password: str) -> User:
+def accept_invite(
+    db: Session, token: str, username: str, password: str, *, email: str | None = None
+) -> User:
     """Create the invitee's account and mark the invite used, in one transaction.
 
     The UPDATE ... WHERE used_at IS NULL claims the invite atomically, so two people opening
@@ -60,6 +62,7 @@ def accept_invite(db: Session, token: str, username: str, password: str) -> User
     if find_usable(db, token, now) is None:
         raise InviteError("This invite link is invalid, expired or already used.")
     user = create_user(db, username, password, commit=False)  # may raise UserError
+    user.email = email.strip().lower() if email else None  # verified by Cloudflare
     claimed = db.execute(
         update(Invitation)
         .where(
