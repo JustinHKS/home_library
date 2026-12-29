@@ -13,6 +13,7 @@ import base64
 import contextlib
 import hashlib
 import json
+import logging
 import re
 import secrets
 from dataclasses import dataclass
@@ -23,6 +24,8 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.errors import UserError
+
+logger = logging.getLogger(__name__)
 
 AUTHORIZE_URL = "https://www.dropbox.com/oauth2/authorize"
 TOKEN_URL = "https://api.dropboxapi.com/oauth2/token"  # noqa: S105 (a URL, not a secret)
@@ -214,8 +217,15 @@ async def upload(
         )
     except httpx.HTTPError:
         raise DropboxError("Couldn't reach Dropbox. Try again in a moment.") from None
+    if response.status_code != 200:
+        logger.warning("Dropbox upload failed: %s %r", response.status_code, response.text[:500])
     if response.status_code == 401:
         raise DropboxAuthError("Your Dropbox link has expired. Please reconnect.")
+    if response.status_code == 400 and "required scope" in response.text:
+        raise DropboxError(
+            "Home Library's Dropbox app isn't allowed to save files. Turn on files.content.write "
+            "in the Dropbox App Console, then disconnect and reconnect your Dropbox."
+        )
     if response.status_code == 409 and "insufficient_space" in response.text:
         raise DropboxError("Your Dropbox is full.")
     if response.status_code != 200:

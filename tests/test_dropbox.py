@@ -244,6 +244,29 @@ def test_full_dropbox_message(
     assert "Dropbox is full" in _send(auth_client, book_id)
 
 
+@respx.mock
+def test_missing_write_permission_message(
+    auth_client: TestClient,
+    dropbox_app: FastAPI,
+    db: Session,
+    user: User,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _link(db, user)
+    book_id = _ebook(dropbox_app, db, user)
+    respx.post(dropbox.TOKEN_URL).respond(json={"access_token": "t"})
+    # Dropbox's real reply when the app itself lacks the permission.
+    respx.post(dropbox.UPLOAD_URL).respond(
+        400,
+        text='Error in call to API function "files/upload": Your app (ID: 1) is not permitted to '
+        "access this endpoint because it does not have the required scope 'files.content.write'.",
+    )
+    result = _send(auth_client, book_id)
+    assert "Turn on files.content.write" in result
+    assert "Check the folder" not in result
+    assert "required scope" in caplog.text
+
+
 def test_send_hidden_when_dropbox_not_configured(
     auth_client: TestClient, app: FastAPI, db: Session, user: User
 ) -> None:
